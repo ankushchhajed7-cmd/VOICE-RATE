@@ -3,7 +3,8 @@
 <head>
 <!--
   VOICE RATE — Ankush Kirana
-  Version: v2.0.0  (12 Dec 2026)
+  Version: v2.0.1  (12 Dec 2026)
+  v2.0.1 — screen स्थिर: header छोटा (बटन अब screen के अंदर), page sideways नहीं हिलता, settings पूरी screen में, चलती चमक हटाई.
   v2.0.0 — Gemini AI आवाज़: आवाज़ रिकॉर्ड होकर Google Gemini को जाती है, वह एक साथ कई प्रोडक्ट के नाम + बिक्री रेट (+ खरीद रेट) निकालता है,
            Save से पहले ✔ जाँच वाली लिस्ट, खरीद रेट (सिर्फ मालिक को दिखता है), Firebase से दुकान वाले फ़ोन पर तुरंत sync,
            दुकान वाले फ़ोन के लिए link, नया gold-silver mirror logo + डिज़ाइन, Sarvam हटाया.
@@ -273,6 +274,48 @@ body{
 .splash .s{font-size:11px;letter-spacing:6px;font-weight:700}
 .splash.hide{opacity:0;pointer-events:none}
 @keyframes pop{from{transform:scale(.8);opacity:0}to{transform:none;opacity:1}}
+
+/* ================= v2.0.1 — screen स्थिर (कुछ बाहर नहीं, sideways नहीं हिलता) ================= */
+html,body{max-width:100%;overflow-x:hidden;overscroll-behavior-x:none}
+html{touch-action:manipulation}
+body{background:var(--bg);background-attachment:scroll;position:relative}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:
+    radial-gradient(ellipse 90% 40% at 50% -8%,rgba(230,195,92,.22),transparent 70%),
+    radial-gradient(ellipse 70% 38% at 108% 105%,rgba(215,218,222,.13),transparent 70%),
+    radial-gradient(ellipse 50% 32% at -12% 62%,rgba(184,144,44,.10),transparent 70%),
+    repeating-linear-gradient(135deg,rgba(255,255,255,.016) 0 1px,transparent 1px 7px),
+    var(--bg)}
+.wrap{width:100%;overflow-x:hidden;padding:12px 12px 0}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 0 8px;width:100%}
+.brandRow{flex:1 1 auto;min-width:0;gap:9px}
+.brand{min-width:0}
+.logo{width:44px;height:44px}
+.brand h1{font-size:clamp(15px,4.6vw,23px);letter-spacing:1px;white-space:nowrap;overflow:hidden;text-overflow:clip}
+.brand .sub{font-size:9px;letter-spacing:3px;margin-top:4px;white-space:nowrap}
+.hBtns{display:flex;gap:6px;flex:none;align-items:center}
+.chip{white-space:nowrap;padding:7px 9px;font-size:11.5px;line-height:1}
+.iconBtn{width:32px;height:32px;flex:none;padding:0;display:flex;align-items:center;justify-content:center}
+.infoBar{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0 0 12px;min-width:0}
+.infoBar .verPill{margin:0;flex:none}
+.infoBar .clock{flex:1 1 auto;min-width:0;text-align:center;overflow:hidden;text-overflow:ellipsis;font-size:11px}
+.infoBar .syncPill{flex:none;max-width:46%;overflow:hidden;text-overflow:ellipsis}
+.stats{gap:7px}
+.stat{min-width:0}
+/* चमक अब हिलती नहीं — स्थिर mirror */
+.btn.gold::after,.chip:not(.silver)::after{animation:none;display:none}
+.micBtn.listening{animation:none}
+/* settings / जाँच लिस्ट: पूरी screen के अंदर */
+.modalBg{width:100%;max-width:100vw;overflow:hidden}
+.modal{width:100%;max-width:min(560px,100vw);overflow-x:hidden;padding-left:14px;padding-right:14px}
+.setRow .l{flex:1 1 auto;min-width:0}
+.setRow > select,.setRow > .btn,.setRow > span{flex:none;max-width:48%}
+.field input,.field select,.search{max-width:100%;min-width:0}
+.mBtns .btn{min-width:0}
+.cGrid > div{min-width:0}
+.linkBox{max-width:100%}
+.result,.micPanel,.row{max-width:100%}
+.toast{max-width:calc(100vw - 32px)}
 </style>
 </head>
 <body>
@@ -284,19 +327,19 @@ body{
       <div class="brand">
         <h1 class="goldText">VOICE RATE</h1>
         <div class="sub silverText">ANKUSH KIRANA</div>
-        <span class="verPill" id="verPill">v2.0.0</span>
       </div>
     </div>
-    <div class="hRight">
-      <div class="clock" id="clock">--</div>
-      <div class="syncPill" id="syncPill">☁ Sync बंद</div>
-      <div class="hBtns">
-        <button class="chip" id="modeChip">👑 मालिक</button>
-        <button class="iconBtn" id="refBtn" aria-label="Refresh">⟳</button>
-        <button class="iconBtn" id="setBtn" aria-label="Settings">⚙</button>
-      </div>
+    <div class="hBtns">
+      <button class="chip" id="modeChip">👑 मालिक</button>
+      <button class="iconBtn" id="refBtn" aria-label="Refresh">⟳</button>
+      <button class="iconBtn" id="setBtn" aria-label="Settings">⚙</button>
     </div>
   </header>
+  <div class="infoBar">
+    <span class="verPill" id="verPill">v2.0.1</span>
+    <span class="clock" id="clock">--</span>
+    <span class="syncPill" id="syncPill">☁ Sync बंद</span>
+  </div>
 
   <div class="updBar" id="updBar"></div>
   <div class="stats">
@@ -325,7 +368,7 @@ body{
   </div>
   <input class="search" id="search" type="search" placeholder="🔍  प्रोडक्ट खोजें…" autocomplete="off">
   <div class="list" id="list"></div>
-  <div class="ver" id="ver">VOICE RATE v2.0.0 · Ankush New Vision</div>
+  <div class="ver" id="ver">VOICE RATE v2.0.1 · Ankush New Vision</div>
 </div>
 
 <div class="bottomBar" id="bottomBar">
@@ -337,7 +380,7 @@ body{
 
 <script>
 'use strict';
-const APP_VERSION = 'v2.0.0';
+const APP_VERSION = 'v2.0.1';
 
 // ===================== CORE-START (parsing + matching, no DOM) =====================
 const HI_NUMS = ['एक','दो','तीन','चार','पांच','छह','सात','आठ','नौ','दस','ग्यारह','बारह','तेरह','चौदह','पंद्रह','सोलह','सत्रह','अठारह','उन्नीस','बीस',
@@ -615,7 +658,7 @@ function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');cle
 // ---------------- clock ----------------
 function tick(){
   const n=new Date();
-  $('clock').textContent=n.toLocaleDateString('en-IN',{weekday:'short',day:'2-digit',month:'short',timeZone:'Asia/Kolkata'})+' · '+istTime(n)+' IST';
+  $('clock').textContent=n.toLocaleDateString('en-IN',{day:'2-digit',month:'short',timeZone:'Asia/Kolkata'})+' · '+istTime(n);
 }
 tick(); setInterval(tick,15000);
 
