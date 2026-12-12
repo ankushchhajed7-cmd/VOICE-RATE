@@ -5,6 +5,7 @@ Ankush Kirana ke liye voice rate app. Maalik bolkar product + rate daalta hai. D
 ## Version history
 | Version | Date | Kya hua |
 |---|---|---|
+| v2.0.0 | 12 Dec 2026 | **Gemini AI aawaz**: 16kHz WAV → Gemini generateContent (key header me, sirf phone me). Ek saath kai product: naam + bikri rate + kharid rate + unit, JSON me. Model apne aap chuna jata hai (key ki models list se sabse naya "flash", lite/tts/live nahi), config fallback (thinkingConfig/JSON mode na chale to bina). Save se pehle **✔ jaanch list** (har row: naya/purana product chuno, rate/kharid/unit sudharo, ✕ hatao). Purana product AI "match" + apni sound-matching se. **Kharid rate** (sirf maalik ko, list me margin). **Firebase Realtime DB sync** (REST + EventSource, koi SDK nahi): maalik PUT `vr/<shopCode>`, dukaan phone live sunta hai. Kharid rate Firebase par nahi jata. **Dukaan wala link** (#staff=…, WhatsApp share), PIN screen par "yeh dukaan wala phone hai". Naya **gold-silver mirror logo** (chrome mic + gold ring + ₹), maskable icon, apple icon, favicon, splash screen, mirror buttons + sheen. Sarvam + worker.js hataye. jsdom test: 28/28 pass |
 | v1.2.0 | 26 Nov 2026 | Recording ab MediaRecorder/WebM nahi — AudioContext se kachchi awaaz (PCM) pakadkar 16kHz mono 16-bit WAV banti hai (APK WebView ki WebM Sarvam reject karta tha: "Invalid audio file" 400). Dheemi awaaz auto-boost (max 8x). Sarvam 400/500/net par Sarvam band nahi hota (sirf 401/403/429 par free voice). Sarvam ka asli error card me. Test: Ankush ki asli awaaz (video se) fake mic me → WAV 16k sahi, "साखर पासष्ट रुपये किलो" → साखर ₹65/किलो |
 | v1.1.3 | 26 Nov 2026 | Mic error card me asli error (name + message) — APK mic debug ke liye. apk-factory me MODIFY_AUDIO_SETTINGS add hua (26 Nov 3:32 PM), uske baad wala APK chahiye |
 | v1.1.2 | 26 Nov 2026 | APK me mic error (NotReadable/NotAllowed) par card: Android Settings → Microphone Allow, screen recorder band, app dobara kholo |
@@ -17,12 +18,15 @@ Ankush Kirana ke liye voice rate app. Maalik bolkar product + rate daalta hai. D
 
 ## Files
 - `index.html`: poora app (single file, vanilla JS)
-- `worker.js`: Sarvam proxy for Cloudflare (optional)
-- `manifest.json`, `sw.js` (network-first), `icon-192.png`, `icon-512.png`
+- `SETUP.md`: Gemini key + Firebase + dukaan phone ke kadam (Hindi)
+- `manifest.json`, `sw.js` (network-first; Gemini/Firebase calls cache nahi)
+- Icons: `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png`, `favicon-32.png` (PIL script se bane, 2048px se chhote)
 - Data phone ke `localStorage` me rehta hai (key `voiceRate.v1`)
 
 ## Settings / decisions
-- Voice: browser ki free voice (Web Speech API). Default `hi-IN`, Settings me `mr-IN` bhi. Hindi + Marathi mix ke liye `hi-IN` best hai.
+- Voice (v2.0.0): Gemini key ho to Gemini AI (recording 16kHz WAV, maalik: 2.5 sec chup ya button = band, max 60 sec; helper: 1.5 sec, max 15 sec). Key na ho / galat ho to browser ki free voice (Web Speech API, `hi-IN`/`mr-IN`) — usme bhi ab ✔ list.
+- Settings keys: `gKey`, `gModel`, `gCfg`, `gUses`, `autoSave` (default off), `dbUrl`, `shop` (ak + 14 random), `device` ('staff' = dukaan phone), `syncDirty`.
+- Firebase data: `vr/<shop>` = {p:{id:{n,r,u,a,c,t}}, t, v}. Rules: root band, `vr/$shop` read/write sirf jab code 10+ akshar. Code jaanne wala likh bhi sakta hai (sirf apne staff ko link do).
 - Number samajhna: digits, Hindi + Marathi number words (1–99), सौ/शंभर/हजार, सवा/डेढ़/दीड/ढाई/अडीच/साढ़े/पौने, दीडशे/दोनशे… compound.
 - Matching: Devanagari → roman → sound-alike key (श/ष/स, मात्रा, aspirate h, double letters) + Levenshtein.
   - Rate set: score ≥ 0.78 → purana product update, warna **seedha naya product** (bina pooche).
@@ -39,7 +43,7 @@ Ankush Kirana ke liye voice rate app. Maalik bolkar product + rate daalta hai. D
 - APK aur Chrome wala app apna data alag-alag rakhte hain (Backup/Restore se le ja sakte ho).
 
 ## Pending / next
-- **v1.1.0: Firebase online sync** (free Spark plan). Maalik ka phone ↔ dukaan ka phone, turant update.
-- Sarvam direct browser se chalta hai ya Proxy chahiye — asli key se Test karke confirm karna.
+- Ankush ka asli test: Gemini key + Firebase setup (SETUP.md), phir dukaan me Hindi-Marathi mix bolkar 10–20 product. Galat pakde to example bhejna — prompt sudharenge.
+- Asli Gemini API aur asli mic is build me test nahi ho paye (sirf mock test) — pehle din dhyan se dekhna.
 - APK ke liye apk-factory me native voice + TTS bridge (Android SpeechRecognizer + TextToSpeech), agar APK chahiye.
 - Real dukaan test: Hindi vs Marathi language setting me se kaunsi zyada sahi pakadti hai.
