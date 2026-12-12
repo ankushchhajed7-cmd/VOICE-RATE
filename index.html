@@ -3,7 +3,9 @@
 <head>
 <!--
   VOICE RATE — Ankush Kirana
-  Version: v2.0.4  (13 Dec 2026)
+  Version: v2.0.5  (13 Dec 2026)
+  v2.0.5 — जाँच से कारण मिला: Gemini 3 models पुरानी 'thinkingBudget 0' setting नहीं मानते और देर तक सोचते हैं.
+           अब Gemini 3 / flash-latest को thinkingLevel 'minimal' पहले, हर model 25 सेकंड, आख़िर में तेज़ flash-lite, बंद model (404) list से बाहर.
   v2.0.4 — बोलने के बाद ✔ लिस्ट 2 सेकंड में अपने आप Save (छूने पर रुकती है, Settings से बंद), Gemini error पर पूरा कारण screen पर,
            Gemini से जुड़ने का दूसरा तरीका (key URL में, बिना extra header — APK/कुछ नेटवर्क में पहला तरीका अटकता है), जाँच में दोनों तरीके.
   v2.0.3 — Gemini देर करे तो अपने आप दूसरा model (4 तक), हर model 15 सेकंड, कुल 55 सेकंड; इंतज़ार में model का नाम;
@@ -342,7 +344,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
     </div>
   </header>
   <div class="infoBar">
-    <span class="verPill" id="verPill">v2.0.4</span>
+    <span class="verPill" id="verPill">v2.0.5</span>
     <span class="clock" id="clock">--</span>
     <span class="syncPill" id="syncPill">☁ Sync बंद</span>
   </div>
@@ -374,7 +376,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
   </div>
   <input class="search" id="search" type="search" placeholder="🔍  प्रोडक्ट खोजें…" autocomplete="off">
   <div class="list" id="list"></div>
-  <div class="ver" id="ver">VOICE RATE v2.0.4 · Ankush New Vision</div>
+  <div class="ver" id="ver">VOICE RATE v2.0.5 · Ankush New Vision</div>
 </div>
 
 <div class="bottomBar" id="bottomBar">
@@ -386,7 +388,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
 
 <script>
 'use strict';
-const APP_VERSION = 'v2.0.4';
+const APP_VERSION = 'v2.0.5';
 
 // ===================== CORE-START (parsing + matching, no DOM) =====================
 const HI_NUMS = ['एक','दो','तीन','चार','पांच','छह','सात','आठ','नौ','दस','ग्यारह','बारह','तेरह','चौदह','पंद्रह','सोलह','सत्रह','अठारह','उन्नीस','बीस',
@@ -635,7 +637,8 @@ const S=DB.settings;
 // पुराने Sarvam settings हटाओ (v2.0.0 में Sarvam नहीं)
 ['sarvamOn','sarvamKey','sarvamOwnerOnly','sarvamMode','sarvamProxy','sarvamSec'].forEach(k=>delete S[k]);
 if(S.gVer!=='2.0.3'&&S.gVer!=='2.0.4'){ S.gModel=null; S.gModels=null; S.gCfgBy={}; delete S.gCfg; delete S.gCfg2; }
-if(S.gVer!=='2.0.4'){ delete S.gMode; S.gVer='2.0.4'; }
+if(S.gVer!=='2.0.4'&&S.gVer!=='2.0.5'){ delete S.gMode; }
+if(S.gVer!=='2.0.5'){ S.gModel=null; S.gModels=null; S.gCfgBy={}; S.gVer='2.0.5'; }
 const $=id=>document.getElementById(id);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -898,7 +901,8 @@ async function gemPickModel(force){
   // stable, आम तौर पर तेज़ models को आगे रखो (अगर key की list में हों)
   const prefer=['gemini-flash-latest','gemini-2.5-flash','gemini-2.0-flash'];
   const order=[...prefer.filter(n=>names.includes(n)),...ranked.filter(n=>!prefer.includes(n))];
-  S.gModels=(order.length?order:['gemini-flash-latest','gemini-2.5-flash']).slice(0,4);
+  const lite=names.filter(n=>/^gemini-[\d.]+-flash-lite$|^gemini-flash-lite-latest$/i.test(n)).sort((a,b)=>{ const v=x=>x.includes('latest')?99:parseFloat((x.match(/gemini-(\d+(?:\.\d+)?)/)||[0,0])[1]); return v(b)-v(a); })[0];
+  S.gModels=[...(order.length?order:['gemini-flash-latest']).slice(0,3),...(lite?[lite]:[])];
   S.gModel=S.gModels[0]; S.gCfgBy={}; S.gNames=names.length; save();
   return S.gModel;
 }
@@ -934,8 +938,11 @@ ${knownList()}`;
 }
 // अलग-अलग Gemini version अलग settings लेते हैं — जो चले वो याद रखो
 const J={responseMimeType:'application/json'};
-const GEM_CFGS=[Object.assign({thinkingConfig:{thinkingBudget:0}},J),Object.assign({thinkingConfig:{thinkingLevel:'minimal'}},J),Object.assign({thinkingConfig:{thinkingLevel:'low'}},J),
-  {thinkingConfig:{thinkingBudget:0}},{thinkingConfig:{thinkingLevel:'minimal'}},Object.assign({},J),{}];
+// Gemini 2.x: thinkingBudget 0 · Gemini 3+ (और *-latest): thinkingLevel minimal/low — गलत वाली setting पर Gemini 3 देर तक सोचता है
+const CFG_OLD=[Object.assign({thinkingConfig:{thinkingBudget:0}},J),{thinkingConfig:{thinkingBudget:0}},Object.assign({},J),{}];
+const CFG_NEW=[Object.assign({thinkingConfig:{thinkingLevel:'minimal'}},J),Object.assign({thinkingConfig:{thinkingLevel:'low'}},J),{thinkingConfig:{thinkingLevel:'minimal'}},Object.assign({thinkingConfig:{thinkingBudget:0}},J),Object.assign({},J),{}];
+function isGen3(m){ if(/latest/i.test(m)) return true; const v=m.match(/gemini-(\d+)/i); return v? +v[1]>=3 : true; }
+const cfgsFor=m=>isGen3(m)?CFG_NEW:CFG_OLD;
 function blobToB64(b){ return new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(String(r.result).split(',')[1]||''); r.onerror=rej; r.readAsDataURL(b); }); }
 function parseJsonLoose(t){
   t=String(t||'').replace(/```json|```/g,'').trim();
@@ -947,18 +954,19 @@ function parseJsonLoose(t){
 let gemNow='';   // अभी कौन सा model चल रहा है (इंतज़ार वाले text के लिए)
 async function gemAskModel(model,parts,log){
   S.gCfgBy=S.gCfgBy||{};
+  const GEM_CFGS=cfgsFor(model);
   for(let i=S.gCfgBy[model]||0;i<GEM_CFGS.length;){
     const body={contents:[{role:'user',parts}]};
     if(Object.keys(GEM_CFGS[i]).length) body.generationConfig=GEM_CFGS[i];
     const t0=Date.now();
     try{
-      const j=await gemFetch('/models/'+encodeURIComponent(model)+':generateContent',body);
+      const j=await gemFetch('/models/'+encodeURIComponent(model)+':generateContent',body,25000);
       if(log) log('✔ '+model+' · cfg '+i+' · '+((Date.now()-t0)/1000).toFixed(1)+' सेकंड');
       if(S.gCfgBy[model]!==i){ S.gCfgBy[model]=i; save(); }
       const c=(j.candidates||[])[0];
       return c&&c.content&&c.content.parts? c.content.parts.map(p=>p.text||'').join('') : '';
     }catch(err){
-      if((err.kind==='slow'||err.kind==='net') && (S.gMode||'h')==='h'){ if(log) log('↪ '+model+' धीमा/रुका — दूसरा तरीका (key URL में)'); S.gMode='q'; save(); continue; }
+      if(err.kind==='net' && (S.gMode||'h')==='h'){ if(log) log('↪ '+model+' धीमा/रुका — दूसरा तरीका (key URL में)'); S.gMode='q'; save(); continue; }
       if(log) log('✖ '+model+' · cfg '+i+' · '+((Date.now()-t0)/1000).toFixed(1)+' सेकंड · '+(err.kind==='http'?'HTTP '+err.status+' '+String(err.body||'').replace(/\s+/g,' ').slice(0,90):err.kind));
       if(err.kind==='http' && err.status===400 && /thinking|response_?mime|generation_?config|responseMimeType|Unknown name|not supported|Invalid value|invalid argument/i.test(err.body||'') && !/API key|API_KEY/i.test(err.body||'') && i<GEM_CFGS.length-1){ i++; continue; }
       throw err;
@@ -978,6 +986,7 @@ async function gemAsk(parts,log){
       return text;
     }catch(err){
       lastErr=err;
+      if(err.kind==='http'&&err.status===404){ S.gModels=(S.gModels||[]).filter(m=>m!==model); if(S.gModel===model) S.gModel=S.gModels[0]||null; save(); }
       // धीमा / model नहीं मिला / model busy / quota → अगला model; key गलत या रद्द → रुक जाओ
       const next=err.kind==='slow' || (err.kind==='http' && (err.status===404||err.status===429||err.status>=500||(err.status===400&&!/API key|API_KEY/i.test(err.body||''))));
       if(!next) throw err;
@@ -1089,7 +1098,7 @@ async function finishRec(st){
   const wav=encodeWav(st.bufs,st.len,st.rate,16000,st.peak);
   await runAI(wav,st.mode);
 }
-const AI_DEADLINE=55000;
+const AI_DEADLINE=80000;
 async function runAI(wav,mode){
   aiBusy=true; $('micBtn').classList.add('busy');
   aiCtl=new AbortController();
@@ -1493,7 +1502,7 @@ function settingsModal(){
     const box=$('gLog'); box.style.display='block'; box.innerHTML='';
     const log=t=>{ box.innerHTML+=esc(t)+'<br>'; };
     log('VOICE RATE '+APP_VERSION+' · '+new Date().toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata'})+' · online: '+(navigator.onLine!==false));
-    aiCtl=new AbortController(); const ctl=aiCtl, dl=setTimeout(()=>ctl.abort('timeout'),90000);
+    aiCtl=new AbortController(); const ctl=aiCtl, dl=setTimeout(()=>ctl.abort('timeout'),150000);
     try{
       for(const md of ['h','q']){
         const t1=Date.now();
