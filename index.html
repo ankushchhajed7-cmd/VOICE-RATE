@@ -3,7 +3,9 @@
 <head>
 <!--
   VOICE RATE — Ankush Kirana
-  Version: v2.0.1  (12 Dec 2026)
+  Version: v2.0.2  (12 Dec 2026)
+  v2.0.2 — Gemini तेज़ + अटकता नहीं: 'सोचना' (thinking) कम से कम, हर कोशिश 20 सेकंड, कुल 35 सेकंड में जवाब या साफ़ error,
+           इंतज़ार में सेकंड गिनती, mic दोबारा दबाकर रद्द, जवाब का समय दिखता है.
   v2.0.1 — screen स्थिर: header छोटा (बटन अब screen के अंदर), page sideways नहीं हिलता, settings पूरी screen में, चलती चमक हटाई.
   v2.0.0 — Gemini AI आवाज़: आवाज़ रिकॉर्ड होकर Google Gemini को जाती है, वह एक साथ कई प्रोडक्ट के नाम + बिक्री रेट (+ खरीद रेट) निकालता है,
            Save से पहले ✔ जाँच वाली लिस्ट, खरीद रेट (सिर्फ मालिक को दिखता है), Firebase से दुकान वाले फ़ोन पर तुरंत sync,
@@ -336,7 +338,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
     </div>
   </header>
   <div class="infoBar">
-    <span class="verPill" id="verPill">v2.0.1</span>
+    <span class="verPill" id="verPill">v2.0.2</span>
     <span class="clock" id="clock">--</span>
     <span class="syncPill" id="syncPill">☁ Sync बंद</span>
   </div>
@@ -368,7 +370,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
   </div>
   <input class="search" id="search" type="search" placeholder="🔍  प्रोडक्ट खोजें…" autocomplete="off">
   <div class="list" id="list"></div>
-  <div class="ver" id="ver">VOICE RATE v2.0.1 · Ankush New Vision</div>
+  <div class="ver" id="ver">VOICE RATE v2.0.2 · Ankush New Vision</div>
 </div>
 
 <div class="bottomBar" id="bottomBar">
@@ -380,7 +382,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
 
 <script>
 'use strict';
-const APP_VERSION = 'v2.0.1';
+const APP_VERSION = 'v2.0.2';
 
 // ===================== CORE-START (parsing + matching, no DOM) =====================
 const HI_NUMS = ['एक','दो','तीन','चार','पांच','छह','सात','आठ','नौ','दस','ग्यारह','बारह','तेरह','चौदह','पंद्रह','सोलह','सत्रह','अठारह','उन्नीस','बीस',
@@ -842,17 +844,24 @@ function startListen(){
 
 // ============ Gemini AI आवाज़ ============
 const GEM_BASE='https://generativelanguage.googleapis.com/v1beta';
-let gemDown=false, recState=null, aiBusy=false;
+let gemDown=false, recState=null, aiBusy=false, aiCtl=null, aiTimer=null;
 function gemReady(){
   return !!(S.gKey && !gemDown && navigator.onLine!==false && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && (window.AudioContext||window.webkitAudioContext));
 }
 async function gemFetch(path,body,ms){
-  const ctl=new AbortController(), t=setTimeout(()=>ctl.abort(),ms||45000);
-  let r;
-  try{ r=await fetch(GEM_BASE+path,{method:body?'POST':'GET',headers:Object.assign({'x-goog-api-key':S.gKey},body?{'content-type':'application/json'}:{}),body:body?JSON.stringify(body):undefined,signal:ctl.signal}); }
-  catch(e){ throw {kind:'net',msg:String(e)}; }
-  finally{ clearTimeout(t); }
-  const txt=await r.text();
+  const ctl=new AbortController(); let timedOut=false;
+  const t=setTimeout(()=>{ timedOut=true; ctl.abort(); },ms||20000);
+  const outer=aiCtl; const onOuter=()=>ctl.abort();
+  if(outer){ if(outer.signal.aborted) ctl.abort(); else outer.signal.addEventListener('abort',onOuter); }
+  let r, txt;
+  try{
+    r=await fetch(GEM_BASE+path,{method:body?'POST':'GET',headers:Object.assign({'x-goog-api-key':S.gKey},body?{'content-type':'application/json'}:{}),body:body?JSON.stringify(body):undefined,signal:ctl.signal});
+    txt=await r.text();
+  }catch(e){
+    if(outer&&outer.signal.aborted) throw {kind:outer.signal.reason==='user'?'cancel':'timeout'};
+    if(timedOut) throw {kind:'timeout'};
+    throw {kind:'net',msg:String(e)};
+  }finally{ clearTimeout(t); if(outer) outer.signal.removeEventListener('abort',onOuter); }
   if(!r.ok) throw {kind:'http',status:r.status,body:txt};
   try{ return JSON.parse(txt); }catch(e){ throw {kind:'http',status:r.status,body:txt}; }
 }
@@ -872,7 +881,7 @@ async function gemPickModel(force){
   const j=await gemFetch('/models?pageSize=1000',null,20000);
   const names=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>String(m.name).replace(/^models\//,''));
   const best=names.map(n=>({n,s:scoreModel(n)})).filter(x=>x.s>=0).sort((a,b)=>b.s-a.s)[0];
-  S.gModel=best?best.n:'gemini-flash-latest'; S.gCfg=0; save();
+  S.gModel=best?best.n:'gemini-flash-latest'; S.gCfg2=0; save();
   return S.gModel;
 }
 function knownList(){
@@ -906,7 +915,9 @@ KNOWN PRODUCTS:
 ${knownList()}`;
 }
 // अलग-अलग Gemini version अलग settings लेते हैं — जो चले वो याद रखो
-const GEM_CFGS=[{responseMimeType:'application/json',thinkingConfig:{thinkingBudget:0}},{responseMimeType:'application/json'},{}];
+const J={responseMimeType:'application/json'};
+const GEM_CFGS=[Object.assign({thinkingConfig:{thinkingBudget:0}},J),Object.assign({thinkingConfig:{thinkingLevel:'minimal'}},J),Object.assign({thinkingConfig:{thinkingLevel:'low'}},J),
+  {thinkingConfig:{thinkingBudget:0}},{thinkingConfig:{thinkingLevel:'minimal'}},Object.assign({},J),{}];
 function blobToB64(b){ return new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(String(r.result).split(',')[1]||''); r.onerror=rej; r.readAsDataURL(b); }); }
 function parseJsonLoose(t){
   t=String(t||'').replace(/```json|```/g,'').trim();
@@ -917,18 +928,18 @@ function parseJsonLoose(t){
 }
 async function gemAsk(parts){
   let model=await gemPickModel(false), retriedModel=false;
-  for(let i=S.gCfg||0;i<GEM_CFGS.length;){
+  for(let i=S.gCfg2||0;i<GEM_CFGS.length;){
     const body={contents:[{role:'user',parts}]};
     if(Object.keys(GEM_CFGS[i]).length) body.generationConfig=GEM_CFGS[i];
     try{
       const j=await gemFetch('/models/'+encodeURIComponent(model)+':generateContent',body);
-      if(S.gCfg!==i){ S.gCfg=i; save(); }
+      if(S.gCfg2!==i){ S.gCfg2=i; save(); }
       const c=(j.candidates||[])[0];
       const text=c&&c.content&&c.content.parts? c.content.parts.map(p=>p.text||'').join('') : '';
       return text;
     }catch(err){
       if(err.kind==='http' && err.status===404 && !retriedModel){ retriedModel=true; model=await gemPickModel(true); i=0; continue; }
-      if(err.kind==='http' && err.status===400 && /thinking|response_?mime|generation_?config|responseMimeType|Unknown name|not supported/i.test(err.body||'') && i<GEM_CFGS.length-1){ i++; continue; }
+      if(err.kind==='http' && err.status===400 && /thinking|response_?mime|generation_?config|responseMimeType|Unknown name|not supported|Invalid value|invalid argument/i.test(err.body||'') && !/API key|API_KEY/i.test(err.body||'') && i<GEM_CFGS.length-1){ i++; continue; }
       throw err;
     }
   }
@@ -949,6 +960,8 @@ function gemErrMsg(err){
   if(!err) return 'Gemini error';
   if(err.kind==='net') return navigator.onLine===false?'इंटरनेट नहीं है':'Gemini से जुड़ नहीं पाया — इंटरनेट देखें';
   if(err.kind==='parse') return 'Gemini का जवाब समझ नहीं आया — फिर बोलें';
+  if(err.kind==='timeout') return 'Gemini ने समय पर जवाब नहीं दिया — इंटरनेट देखकर फिर बोलें';
+  if(err.kind==='cancel') return 'रद्द किया';
   const st=err.status, b=String(err.body||'');
   if(st===400 && /API key|API_KEY/i.test(b)) return 'Gemini key गलत है';
   if(st===401||st===403) return 'Gemini key गलत है या बंद है';
@@ -1034,17 +1047,29 @@ function encodeWav(bufs,len,inRate,outRate,peak){
 async function finishRec(st){
   if(!st.spoke || st.len<st.rate*0.3){ $('heard').textContent='कुछ सुनाई नहीं दिया — फिर दबाएं'; return; }
   const wav=encodeWav(st.bufs,st.len,st.rate,16000,st.peak);
-  $('heard').textContent='⏳ Gemini समझ रहा है…'; aiBusy=true; $('micBtn').classList.add('busy');
+  await runAI(wav,st.mode);
+}
+const AI_DEADLINE=35000;
+async function runAI(wav,mode){
+  aiBusy=true; $('micBtn').classList.add('busy');
+  aiCtl=new AbortController();
+  const ctl=aiCtl, t0=Date.now();
+  const tickWait=()=>{ const s=Math.floor((Date.now()-t0)/1000); $('heard').textContent='⏳ Gemini समझ रहा है… '+s+' सेकंड'+(s>=4?' (रद्द: mic दबाएं)':''); };
+  tickWait(); aiTimer=setInterval(tickWait,500);
+  const dl=setTimeout(()=>ctl.abort('timeout'),AI_DEADLINE);
   try{
-    const r=await gemListen(wav,st.mode);
+    const r=await gemListen(wav,mode);
+    const sec=((Date.now()-t0)/1000).toFixed(1);
+    S.gLastSec=+sec; save();
     $('heard').textContent=r.heard?'"'+r.heard+'"':'';
-    handleAI(r,st.mode);
+    $('engLbl').textContent='🎯 Gemini AI आवाज़ · '+sec+' सेकंड';
+    handleAI(r,mode);
   }catch(err){
     const s2=err&&err.status;
     if(err&&err.kind==='http'&&(s2===401||s2===403||(s2===400&&/API key|API_KEY/i.test(err.body||'')))){ gemDown=true; renderEngine(); }
     $('heard').textContent=gemErrMsg(err)+(gemDown&&SR&&!IN_APK?' — अब free voice से फिर बोलें':'');
-    if(err&&err.body&&err.kind!=='parse') showResult(`<span class="rTag miss">Gemini error ${esc(s2||'')}</span><div class="rOld" style="margin-top:6px;font-size:12px">${esc(String(err.body).slice(0,240))}</div>`);
-  }finally{ aiBusy=false; $('micBtn').classList.remove('busy'); }
+    if(err&&err.body&&err.kind==='http') showResult(`<span class="rTag miss">Gemini error ${esc(s2||'')}</span><div class="rOld" style="margin-top:6px;font-size:12px">${esc(String(err.body).slice(0,240))}</div>`);
+  }finally{ clearTimeout(dl); clearInterval(aiTimer); aiTimer=null; aiCtl=null; aiBusy=false; $('micBtn').classList.remove('busy'); }
 }
 function handleAI(r,mode){
   const items=r.items||[];
@@ -1164,7 +1189,7 @@ function saveRows(rows,heard){
 }
 
 $('micBtn').onclick=()=>{
-  if(aiBusy) return;
+  if(aiBusy){ if(aiCtl) aiCtl.abort('user'); return; }
   if(recState){ stopRec(); return; }
   if(listening){ try{rec.stop()}catch(e){} return; }
   if(gemReady()) recordStart(); else startListen();
@@ -1397,13 +1422,15 @@ function settingsModal(){
   $('gSave').onclick=async()=>{
     const k=$('gKey').value.trim(), m=$('gMsg');
     if(!k){ m.textContent='पहले key पेस्ट करें'; return; }
-    S.gKey=k; S.gModel=null; S.gCfg=0; gemDown=false; save(); renderAll();
+    S.gKey=k; S.gModel=null; S.gCfg2=0; gemDown=false; save(); renderAll();
     m.textContent='⏳ Gemini से जुड़ रहा हूँ…';
+    aiCtl=new AbortController(); const ctl=aiCtl, t0=Date.now(), dl=setTimeout(()=>ctl.abort('timeout'),AI_DEADLINE);
     try{
       const model=await gemPickModel(true);
       await gemAsk([{text:'Reply with only this JSON: {"ok":true}'}]);
-      m.innerHTML='<span class="okMsg">✔ Gemini जुड़ गया — model: '+esc(model)+'</span>';
+      m.innerHTML='<span class="okMsg">✔ Gemini जुड़ गया — model: '+esc(model)+' · '+((Date.now()-t0)/1000).toFixed(1)+' सेकंड</span>';
     }catch(err){ m.innerHTML='<span class="errMsg">❌ '+esc(gemErrMsg(err))+'</span>'+(err&&err.body?'<br><small>'+esc(String(err.body).slice(0,160))+'</small>':''); }
+    finally{ clearTimeout(dl); aiCtl=null; }
   };
   const gc=$('gClear'); if(gc) gc.onclick=()=>{ S.gKey=''; S.gModel=null; save(); renderAll(); settingsModal(); toast('key हटा दी'); };
   const sa=$('sAuto'); if(sa) sa.onchange=e=>{S.autoSave=e.target.checked;save()};
@@ -1518,7 +1545,7 @@ $('result').onclick=e=>{
   setTimeout(()=>{ const sp=$('splash'); sp.classList.add('hide'); setTimeout(()=>sp.remove(),600); },900);
 })();
 if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
-window.__VR={DB,handleSpeech,handleAI,renderAll,Sync,resolveProduct,scoreModel,parseJsonLoose,openConfirm};
+window.__VR={runAI,DB,handleSpeech,handleAI,renderAll,Sync,resolveProduct,scoreModel,parseJsonLoose,openConfirm};
 })(); }
 </script>
 </body>
