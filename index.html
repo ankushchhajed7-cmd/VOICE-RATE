@@ -3,7 +3,9 @@
 <head>
 <!--
   VOICE RATE — Ankush Kirana
-  Version: v2.0.8  (13 Dec 2026)
+  Version: v2.0.9  (13 Dec 2026)
+  v2.0.9 — जो बोला वही: AI ने नाम से साइज़ छोड़ दिया हो तो सुने हुए वाक्य से वापस जोड़ो ("मुरली तेल" + "5 लीटर");
+           ✔ लिस्ट में हर लाइन पर "आपने बोला: …" दिखता है.
   v2.0.8 — साइज़ भी नाम का हिस्सा: "मुरली तेल 5 लीटर" कभी "मुरली तेल 15 किलो" से नहीं जुड़ेगा;
            रेट में बड़ा फ़र्क (35% से ज़्यादा) हो तो अपने आप Save नहीं — जाँचकर ✔ दबाना होगा.
   v2.0.7 — English में टाइप किया नाम अपने आप मराठी (mirchi → मिर्ची), टाइप करते वक्त सुझाव;
@@ -353,7 +355,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
     </div>
   </header>
   <div class="infoBar">
-    <span class="verPill" id="verPill">v2.0.8</span>
+    <span class="verPill" id="verPill">v2.0.9</span>
     <span class="clock" id="clock">--</span>
     <span class="syncPill" id="syncPill">☁ Sync बंद</span>
   </div>
@@ -385,7 +387,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
   </div>
   <input class="search" id="search" type="search" placeholder="🔍  प्रोडक्ट खोजें…" autocomplete="off">
   <div class="list" id="list"></div>
-  <div class="ver" id="ver">VOICE RATE v2.0.8 · Ankush New Vision</div>
+  <div class="ver" id="ver">VOICE RATE v2.0.9 · Ankush New Vision</div>
 </div>
 
 <div class="bottomBar" id="bottomBar">
@@ -397,7 +399,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
 
 <script>
 'use strict';
-const APP_VERSION = 'v2.0.8';
+const APP_VERSION = 'v2.0.9';
 
 // ===================== CORE-START (parsing + matching, no DOM) =====================
 const HI_NUMS = ['एक','दो','तीन','चार','पांच','छह','सात','आठ','नौ','दस','ग्यारह','बारह','तेरह','चौदह','पंद्रह','सोलह','सत्रह','अठारह','उन्नीस','बीस',
@@ -1229,6 +1231,14 @@ function handleAI(r,mode){
     speak('समझ नहीं आया, फिर से बोलिए'); return;
   }
   // मालिक ने रेट बोला → ✔ लिस्ट; कोई रेट नहीं बोला → भाव बताओ
+  // AI ने नाम में साइज़ न लिखा हो, पर वाक्य में "नाम + साइज़" बोला गया हो → साइज़ वापस नाम में
+  const heardT=String(r.heard||'').replace(/[०-९]/g,d=>'०१२३४५६७८९'.indexOf(d));
+  items.forEach(it=>{
+    if(!it.name||sizeOf(it.name)) return;
+    const i=heardT.indexOf(it.name); if(i<0) return;
+    const after=heardT.slice(i+it.name.length).match(/^\s*(\d+(?:\.\d+)?\s*[^\s\d,]+)/);
+    if(after&&sizeOf(after[1])&&sizeOf(after[1]).txt.length>=after[1].trim().length-1) it.name=it.name+' '+sizeOf(after[1]).txt;
+  });
   if(mode==='set' && isOwner() && items.some(x=>x.sell)){
     const rows=[];
     items.forEach(it=>{
@@ -1280,8 +1290,9 @@ function candOptions(row){
 }
 function rowDiff(row){
   const p=row.pid?findById(row.pid):null;
+  const said=(row.aiName&&(!p||rawKey(row.aiName)!==rawKey(p.name)))?'<div style="color:var(--silver3);margin-bottom:3px">आपने बोला: "'+esc(row.aiName)+'"</div>':'';
   const fx=(p&&row.fixFrom)?'<div style="color:var(--gold1);margin-bottom:3px">🧠 सुना "'+esc(row.fixFrom)+'" → याद से <b>'+esc(p.name)+'</b></div>':'';
-  return fx+rowDiff0(row,p);
+  return said+fx+rowDiff0(row,p);
 }
 function rowDiff0(row,p){
   if(!p) return '<span class="rTag new" style="margin:0">नया जुड़ेगा</span>';
