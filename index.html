@@ -3,7 +3,8 @@
 <head>
 <!--
   VOICE RATE — Ankush Kirana
-  Version: v2.1.1  (13 Dec 2026)
+  Version: v2.1.2  (13 Dec 2026)
+  v2.1.2 — खरीद रेट हरे रंग में, मोटा और हल्का टिमटिमाता (सिर्फ मालिक के फ़ोन पर); बिक्री रेट सुनहरा ही.
   v2.1.1 — सिर्फ खरीद रेट बोलें ("गाय छाप खरीदी 418") तो सिर्फ खरीद रेट बदलेगा, बिक्री रेट वैसा ही रहेगा.
   v2.1.0 — 🎙 मेरी आवाज़ सिखाएँ: एक बार 9 वाक्य पढ़ें; हर बार उनमें से 2 recording + सही text Gemini को
            उदाहरण के तौर पर जाते हैं (आपकी आवाज़, अंक और साइज़ बोलने का ढंग). Settings से दोबारा/हटाएँ.
@@ -288,6 +289,13 @@ body{
 .qItem .r{font-family:var(--serif);font-weight:900;font-size:24px}
 .qItem.miss .r{font-size:13px;color:#ffb3b3;font-family:var(--sans)}
 .row .s .buy{color:var(--silver2)}
+.buyLine{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}
+.buyTag{display:inline-block;padding:3px 10px;border-radius:999px;font:800 14px var(--sans);letter-spacing:.2px;color:#b9ffcf;
+  background:linear-gradient(180deg,#0f5a2c,#073d1d);border:1px solid #2fd16a;text-shadow:0 0 6px rgba(80,255,140,.7);
+  box-shadow:0 0 6px rgba(47,209,106,.55),inset 0 1px 0 rgba(255,255,255,.12);animation:buyGlow 1.6s ease-in-out infinite}
+.buyTag.sm{font-size:12px;padding:2px 8px}
+.mrg{font:600 12px var(--sans);color:var(--silver3)}
+@keyframes buyGlow{0%,100%{box-shadow:0 0 4px rgba(47,209,106,.35),inset 0 1px 0 rgba(255,255,255,.12);opacity:.88}50%{box-shadow:0 0 14px rgba(47,209,106,.95),inset 0 1px 0 rgba(255,255,255,.12);opacity:1}}
 .linkBox{word-break:break-all;font-size:11.5px;color:var(--silver2);background:rgba(255,255,255,.04);border:1px solid rgba(215,218,222,.2);border-radius:10px;padding:8px;margin:8px 0}
 .okMsg{color:#9ff0c4;font-weight:700}
 .errMsg{color:#ffb3b3;font-weight:700}
@@ -361,7 +369,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
     </div>
   </header>
   <div class="infoBar">
-    <span class="verPill" id="verPill">v2.1.1</span>
+    <span class="verPill" id="verPill">v2.1.2</span>
     <span class="clock" id="clock">--</span>
     <span class="syncPill" id="syncPill">☁ Sync बंद</span>
   </div>
@@ -393,7 +401,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
   </div>
   <input class="search" id="search" type="search" placeholder="🔍  प्रोडक्ट खोजें…" autocomplete="off">
   <div class="list" id="list"></div>
-  <div class="ver" id="ver">VOICE RATE v2.1.1 · Ankush New Vision</div>
+  <div class="ver" id="ver">VOICE RATE v2.1.2 · Ankush New Vision</div>
 </div>
 
 <div class="bottomBar" id="bottomBar">
@@ -405,7 +413,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
 
 <script>
 'use strict';
-const APP_VERSION = 'v2.1.1';
+const APP_VERSION = 'v2.1.2';
 
 // ===================== CORE-START (parsing + matching, no DOM) =====================
 const HI_NUMS = ['एक','दो','तीन','चार','पांच','छह','सात','आठ','नौ','दस','ग्यारह','बारह','तेरह','चौदह','पंद्रह','सोलह','सत्रह','अठारह','उन्नीस','बीस',
@@ -745,11 +753,11 @@ function renderList(){
   if(!P.length){ $('list').innerHTML='<div class="empty">"'+esc(q)+'" नहीं मिला</div>'; return; }
   const o=isOwner();
   $('list').innerHTML=P.map(p=>{
-    const buy=o&&p.buy?` · <span class="buy">खरीद ₹${fmtRate(p.buy)}${p.rate>p.buy?' · मार्जिन ₹'+fmtRate(Math.round((p.rate-p.buy)*100)/100):''}</span>`:'';
+    const buy=o&&p.buy?`<div class="buyLine"><span class="buyTag">खरीद ₹${fmtRate(p.buy)}</span>${p.rate>p.buy?'<span class="mrg">मार्जिन ₹'+fmtRate(Math.round((p.rate-p.buy)*100)/100)+'</span>':''}</div>`:'';
     return `
     <div class="row frame silver" data-id="${p.id}">
       <div class="nm"><div class="t">${esc(p.name)}${isNew(p)?'<span class="badgeNew">NEW</span>':''}</div>
-        <div class="s">${esc(ago(p.updated))}${buy}</div></div>
+        <div class="s">${esc(ago(p.updated))}</div>${buy}</div>
       <div class="rt"><div class="p goldText">₹${fmtRate(p.rate)}</div><div class="u">${p.unit?'प्रति '+esc(p.unit):'&nbsp;'}</div></div>
       ${o?`<button class="ed" data-edit="${p.id}" aria-label="Edit">✎</button>`:''}
     </div>`;}).join('');
@@ -1530,7 +1538,7 @@ function saveRows(rows,heard){
   lastAction={type:'batch',snap};
   commit(); renderAll();
   showResult(`<span class="rTag upd">✔ ${done.length} रेट Save हुए</span><div class="qList">${done.map(d=>`
-    <div class="qItem"><div class="n">${esc(d.p.name)}${d.isNew?' <span class="badgeNew">NEW</span>':''}<div style="font-size:11.5px;color:var(--muted);font-weight:500">${d.isNew?'नया जुड़ा':(d.old===d.p.rate?'रेट वही':'पुराना ₹'+fmtRate(d.old)+' हटाया')}${d.p.buy?' · खरीद ₹'+fmtRate(d.p.buy):''}</div></div>
+    <div class="qItem"><div class="n">${esc(d.p.name)}${d.isNew?' <span class="badgeNew">NEW</span>':''}<div style="font-size:11.5px;color:var(--muted);font-weight:500">${d.isNew?'नया जुड़ा':(d.old===d.p.rate?'रेट वही':'पुराना ₹'+fmtRate(d.old)+' हटाया')}</div>${d.p.buy?'<div class="buyLine"><span class="buyTag sm">खरीद ₹'+fmtRate(d.p.buy)+'</span></div>':''}</div>
     <div class="r goldText">₹${fmtRate(d.p.rate)}<small style="font-size:12px;color:var(--silver3)">${d.p.unit?' /'+esc(d.p.unit):''}</small></div></div>`).join('')}</div>
     <div class="rBtns"><button class="btn ghost" data-act="undo">↩ Undo</button></div>`);
   speak(done.length===1? rateLine(done[0].p)+' सेव हुआ' : done.length+' रेट सेव हो गए');
