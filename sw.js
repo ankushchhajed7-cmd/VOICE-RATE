@@ -1,5 +1,5 @@
-// VOICE RATE service worker — v2.0.9 — network-first; pages always fetched fresh (no HTTP cache)
-const CACHE = 'voice-rate-v2.0.9';
+// VOICE RATE service worker — v2.0.10 — network-first; pages always fetched fresh (no HTTP cache)
+const CACHE = 'voice-rate-v2.0.10';
 const CORE = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png', './favicon-32.png'];
 
 self.addEventListener('install', e => {

@@ -3,7 +3,8 @@
 <head>
 <!--
   VOICE RATE — Ankush Kirana
-  Version: v2.0.9  (13 Dec 2026)
+  Version: v2.0.10  (13 Dec 2026)
+  v2.0.10 — ग्राम/किलो/ml के हर साइज़ की जाँच; "पाव किलो", "अर्धा किलो", "दीड किलो", "1/2 किलो" भी साइज़ माने जाते हैं.
   v2.0.9 — जो बोला वही: AI ने नाम से साइज़ छोड़ दिया हो तो सुने हुए वाक्य से वापस जोड़ो ("मुरली तेल" + "5 लीटर");
            ✔ लिस्ट में हर लाइन पर "आपने बोला: …" दिखता है.
   v2.0.8 — साइज़ भी नाम का हिस्सा: "मुरली तेल 5 लीटर" कभी "मुरली तेल 15 किलो" से नहीं जुड़ेगा;
@@ -355,7 +356,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
     </div>
   </header>
   <div class="infoBar">
-    <span class="verPill" id="verPill">v2.0.9</span>
+    <span class="verPill" id="verPill">v2.0.10</span>
     <span class="clock" id="clock">--</span>
     <span class="syncPill" id="syncPill">☁ Sync बंद</span>
   </div>
@@ -387,7 +388,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
   </div>
   <input class="search" id="search" type="search" placeholder="🔍  प्रोडक्ट खोजें…" autocomplete="off">
   <div class="list" id="list"></div>
-  <div class="ver" id="ver">VOICE RATE v2.0.9 · Ankush New Vision</div>
+  <div class="ver" id="ver">VOICE RATE v2.0.10 · Ankush New Vision</div>
 </div>
 
 <div class="bottomBar" id="bottomBar">
@@ -399,7 +400,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
 
 <script>
 'use strict';
-const APP_VERSION = 'v2.0.9';
+const APP_VERSION = 'v2.0.10';
 
 // ===================== CORE-START (parsing + matching, no DOM) =====================
 const HI_NUMS = ['एक','दो','तीन','चार','पांच','छह','सात','आठ','नौ','दस','ग्यारह','बारह','तेरह','चौदह','पंद्रह','सोलह','सत्रह','अठारह','उन्नीस','बीस',
@@ -943,7 +944,7 @@ For each product:
 - match: if it is the same item as one in KNOWN PRODUCTS below (even if said in another language or spelling, e.g. साखर = शक्कर = sugar, शेंगदाणा = मूंगफली, तांदूळ = चावल), copy that known name exactly as written in the list; otherwise "".
 - sell: the selling rate as a number. If only one rate is said for an item, it is the selling rate.
 - buy: the purchase (cost) rate as a number ONLY if he clearly says खरीद / खरेदी / परचेस / purchase / लेने का / घेण्याचा; otherwise null.
-- PACK SIZE IS PART OF THE PRODUCT: "मुरली तेल 5 लीटर", "मुरली तेल 15 किलो", "मुरली तेल 1 लिटर" and "मुरली तेल 500 ml" are DIFFERENT products. Keep the size in name exactly as spoken (number + लीटर/किलो/ग्राम/ml). Listen carefully to the number before लीटर/किलो (5 vs 15, पाच vs पंधरा). In match, only pick a known product whose size is the SAME; if the size differs or the known name has no size, match = "".
+- PACK SIZE IS PART OF THE PRODUCT: "मुरली तेल 5 लीटर", "मुरली तेल 15 किलो", "मुरली तेल 1 लिटर" and "मुरली तेल 500 ml" are DIFFERENT products. Keep the size in name exactly as spoken (number + लीटर/किलो/ग्राम/ml; words like पाव किलो, अर्धा किलो, दीड किलो as said; never convert 1000 ग्राम to 1 किलो or the other way). Listen carefully to the number before लीटर/किलो (5 vs 15, पाच vs पंधरा). In match, only pick a known product whose size is the SAME; if the size differs or the known name has no size, match = "".
 - unit: what the rate is per — one of किलो, लीटर, पैकेट, नग, ग्राम, दर्जन, बोरी, डिब्बा, बोतल, बॉक्स — or "" if not said. "45 रुपये किलो" or "1 किलो 45" → किलो. A pack size such as "500 ग्राम" is part of the name, not the unit.
 ${NUM_HELP}
 Never invent products or numbers. If a rate for an item was not said, use null.
@@ -1089,11 +1090,12 @@ function gemErrMsg(err){
   return 'Gemini error '+(st||'');
 }
 // ---------- पैक साइज़ (5 लीटर, 15 किलो, 500 ml) — नाम का हिस्सा ----------
-const SZ_RE=/(\d+(?:\.\d+)?)\s*(किलोग्राम|किलो|किग्रा|केजी|kgs?|kilo|ग्रॅम|ग्राम|ग्रा|grams?|gms?|g|मिलीलीटर|मिली|एमएल|ml|लीटर|लिटर|लीटर|ltrs?|litres?|liters?|lit|l|लि)(?![\p{L}\p{M}])/iu;
+const SZ_FR={'पाव':.25,'अर्धा':.5,'अर्धी':.5,'अर्ध':.5,'आधा':.5,'आधी':.5,'पाऊण':.75,'पाउण':.75,'पौन':.75,'पौना':.75,'डेढ़':1.5,'डेढ':1.5,'दीड':1.5,'सवा':1.25,'अडीच':2.5,'ढाई':2.5};
+const SZ_RE=/(?<![\p{L}\p{M}\d.\/])(\d+\/\d+|\d+(?:\.\d+)?|पाव|अर्धा|अर्धी|अर्ध|आधा|आधी|पाऊण|पाउण|पौना|पौन|डेढ़|डेढ|दीड|सवा|अडीच|ढाई)\s*(किलोग्राम|किलो|किग्रा|केजी|kgs?|kilo|ग्रॅम|ग्राम|ग्रा|grams?|gms?|g|मिलीलीटर|मिली|एमएल|ml|लीटर|लिटर|लीटर|ltrs?|litres?|liters?|lit|l|लि)(?![\p{L}\p{M}])/iu;
 function sizeOf(name){
   const t=String(name||'').replace(/[०-९]/g,d=>'०१२३४५६७८९'.indexOf(d));
   const m=t.match(SZ_RE); if(!m) return null;
-  const q=parseFloat(m[1]), u=m[2].toLowerCase();
+  const n=m[1]; const q=SZ_FR[n]!=null?SZ_FR[n]:(/\//.test(n)?(+n.split('/')[0])/(+n.split('/')[1]):parseFloat(n)), u=m[2].toLowerCase();
   let dim,base;
   if(/^(किलोग्राम|किलो|किग्रा|केजी|kgs?|kilo)$/.test(u)){dim='w';base=q;}
   else if(/^(ग्रॅम|ग्राम|ग्रा|grams?|gms?|g)$/.test(u)){dim='w';base=q/1000;}
@@ -1121,6 +1123,10 @@ function resolveProduct(it,ask){
   if(it.name) p=byName(it.name);                       // जो सुना वह किसी प्रोडक्ट का असली नाम है → वही
   if(!p && it.name){ p=byFix(it.name); if(p) it.fixed=it.name; }   // याद किया सुधार (हूबहू)
   if(!p && it.match) p=ok(byName(it.match));          // AI का मिलान — साइज़ अलग हो तो नहीं
+  if(!p && H && sizeOf(H)){                            // वही नाम + वही साइज़, लिखावट अलग (kg/किलो, ml/मिली/एमएल, 250 ग्राम/पाव किलो)
+    const b=baseName(H), hz=sizeOf(H);
+    p=DB.products.find(x=>{ const z=sizeOf(x.name); return z&&baseName(x.name)===b&&z.dim===hz.dim&&Math.abs(z.q-hz.q)<1e-6; })||null;
+  }
   if(!p && (it.name||it.match)){
     const r=rankProducts(it.name||it.match,DB.products.filter(x=>sizeOk(H,x)),!!ask)[0];
     if(r && r.score>=(ask?ASK_THRESHOLD:SET_THRESHOLD)) p=r.p;
@@ -1236,7 +1242,7 @@ function handleAI(r,mode){
   items.forEach(it=>{
     if(!it.name||sizeOf(it.name)) return;
     const i=heardT.indexOf(it.name); if(i<0) return;
-    const after=heardT.slice(i+it.name.length).match(/^\s*(\d+(?:\.\d+)?\s*[^\s\d,]+)/);
+    const after=heardT.slice(i+it.name.length).match(/^\s*((?:\d+\/\d+|\d+(?:\.\d+)?|पाव|अर्धा|अर्धी|आधा|आधी|पाऊण|पाउण|पौना|पौन|डेढ़|डेढ|दीड|सवा|अडीच|ढाई)\s*[^\s\d,]+)/);
     if(after&&sizeOf(after[1])&&sizeOf(after[1]).txt.length>=after[1].trim().length-1) it.name=it.name+' '+sizeOf(after[1]).txt;
   });
   if(mode==='set' && isOwner() && items.some(x=>x.sell)){
