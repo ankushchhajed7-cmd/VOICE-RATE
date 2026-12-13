@@ -1,5 +1,5 @@
-// VOICE RATE service worker — v2.0.6 — network-first; pages always fetched fresh (no HTTP cache)
-const CACHE = 'voice-rate-v2.0.6';
+// VOICE RATE service worker — v2.0.7 — network-first; pages always fetched fresh (no HTTP cache)
+const CACHE = 'voice-rate-v2.0.7';
 const CORE = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png', './favicon-32.png'];
 
 self.addEventListener('install', e => {
@@ -12,7 +12,7 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const host = new URL(req.url).hostname;
-  if (/^generativelanguage\.googleapis\.com$|firebaseio\.com$|firebasedatabase\.app$/.test(host)) return; // AI + sync: always live, never cached
+  if (/^generativelanguage\.googleapis\.com$|^inputtools\.google\.com$|firebaseio\.com$|firebasedatabase\.app$/.test(host)) return; // AI + sync: always live, never cached
   const sameOrigin = new URL(req.url).origin === self.location.origin;
   // own files: bypass the browser's HTTP cache so a new version shows immediately
   const netReq = sameOrigin ? new Request(req, { cache: 'no-store' }) : req;

@@ -3,7 +3,9 @@
 <head>
 <!--
   VOICE RATE — Ankush Kirana
-  Version: v2.0.6  (13 Dec 2026)
+  Version: v2.0.7  (13 Dec 2026)
+  v2.0.7 — English में टाइप किया नाम अपने आप मराठी (mirchi → मिर्ची), टाइप करते वक्त सुझाव;
+           सुधार याद: गलत सुना पूरा नाम ("ओम मुरलीची") सिर्फ हूबहू वैसा ही सुनने पर सही प्रोडक्ट से जुड़ेगा — "मुरली तेल" पर असर नहीं.
   v2.0.6 — तेज़ Save: सबसे तेज़ model पहले, 3 सेकंड में जवाब न आए तो flash-lite भी, जो पहले सही जवाब दे वही; हर model का समय याद,
            आवाज़ के आगे-पीछे की चुप्पी काटकर छोटी फ़ाइल, बोलना रुकने के 1.5 सेकंड बाद रिकॉर्डिंग बंद.
   v2.0.5 — जाँच से कारण मिला: Gemini 3 models पुरानी 'thinkingBudget 0' setting नहीं मानते और देर तक सोचते हैं.
@@ -262,6 +264,9 @@ body{
 .cGrid label{display:block;font-size:10.5px;color:var(--silver3);font-weight:700;margin-bottom:3px}
 .cGrid input,.cGrid select{width:100%;padding:10px;border-radius:10px;border:1px solid rgba(215,218,222,.25);background:rgba(255,255,255,.05);color:var(--text);font:600 15px var(--sans);outline:none}
 .cGrid input:disabled{opacity:.7}
+.trBar{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.trBar:empty{display:none}
+.trChip{padding:6px 12px;border-radius:999px;border:1px solid rgba(240,210,140,.55);background:linear-gradient(180deg,rgba(240,210,140,.18),rgba(240,210,140,.06));color:var(--gold1);font:700 15px var(--sans)}
+.trChip.en{border-color:rgba(215,218,222,.3);background:rgba(255,255,255,.04);color:var(--silver3);font-weight:500}
 .cGrid input.need{border-color:rgba(255,107,107,.8);background:rgba(255,107,107,.08)}
 .cGrid select option{background:#1b1b1e}
 .cDiff{margin-top:7px;font-size:12.5px;color:var(--muted)}
@@ -346,7 +351,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
     </div>
   </header>
   <div class="infoBar">
-    <span class="verPill" id="verPill">v2.0.6</span>
+    <span class="verPill" id="verPill">v2.0.7</span>
     <span class="clock" id="clock">--</span>
     <span class="syncPill" id="syncPill">☁ Sync बंद</span>
   </div>
@@ -378,7 +383,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
   </div>
   <input class="search" id="search" type="search" placeholder="🔍  प्रोडक्ट खोजें…" autocomplete="off">
   <div class="list" id="list"></div>
-  <div class="ver" id="ver">VOICE RATE v2.0.6 · Ankush New Vision</div>
+  <div class="ver" id="ver">VOICE RATE v2.0.7 · Ankush New Vision</div>
 </div>
 
 <div class="bottomBar" id="bottomBar">
@@ -390,7 +395,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
 
 <script>
 'use strict';
-const APP_VERSION = 'v2.0.6';
+const APP_VERSION = 'v2.0.7';
 
 // ===================== CORE-START (parsing + matching, no DOM) =====================
 const HI_NUMS = ['एक','दो','तीन','चार','पांच','छह','सात','आठ','नौ','दस','ग्यारह','बारह','तेरह','चौदह','पंद्रह','सोलह','सत्रह','अठारह','उन्नीस','बीस',
@@ -714,10 +719,12 @@ function renderStats(){
   $('stLast').textContent=last?ago(last):'—';
 }
 function renderList(){
-  const q=$('search').value.trim();
+  const q0=$('search').value.trim();
+  const q=/[A-Za-z]/.test(q0)?trWords(q0):q0;
   let P=[...DB.products];
   if(q){
-    P=rankProducts(q,P,true).filter(x=>x.score>=.5 || x.p.name.toLowerCase().includes(q.toLowerCase()) || (x.p.aliases||[]).some(a=>a.toLowerCase().includes(q.toLowerCase()))).map(x=>x.p);
+    const has=t=>{ t=String(t).toLowerCase(); return t.includes(q.toLowerCase())||t.includes(q0.toLowerCase()); };
+    P=rankProducts(q,P,true).filter(x=>x.score>=.5 || has(x.p.name) || (x.p.aliases||[]).some(has)).map(x=>x.p);
   } else if(S.sort==='recent') P.sort((a,b)=>(b.updated||0)-(a.updated||0));
   else P.sort((a,b)=>a.name.localeCompare(b.name,'hi'));
   $('sortBtn').textContent=S.sort==='recent'?'क्रम: नया पहले ⇅':'क्रम: अ-ज्ञ ⇅';
@@ -762,6 +769,15 @@ function findById(id){return DB.products.find(p=>p.id===id)}
 function addAlias(p,heard){
   const h=rawKey(heard); if(!h||rawKey(p.name)===h) return;
   p.aliases=p.aliases||[]; if(!p.aliases.some(a=>rawKey(a)===h)) p.aliases.push(String(heard).trim());
+}
+// गलत सुना हुआ पूरा नाम → यह प्रोडक्ट (सिर्फ हूबहू मिलान; किसी असली प्रोडक्ट के नाम/दूसरे नाम से टकराए तो नहीं)
+function addFix(p,heard){
+  const h=rawKey(heard); if(!h||rawKey(p.name)===h) return false;
+  if(DB.products.some(x=>x!==p&&(rawKey(x.name)===h||(x.aliases||[]).some(a=>rawKey(a)===h)))) return false;
+  DB.products.forEach(x=>{ if(x!==p&&x.fix) x.fix=x.fix.filter(f=>rawKey(f)!==h); });
+  p.fix=p.fix||[]; if(!p.fix.some(f=>rawKey(f)===h)) p.fix.push(String(heard).trim());
+  if(p.fix.length>15) p.fix=p.fix.slice(-15);
+  return true;
 }
 function setRate(p,rate,unit){
   const prev={rate:p.rate,unit:p.unit,updated:p.updated};
@@ -912,7 +928,7 @@ async function gemPickModel(force){
 }
 function knownList(){
   const P=[...DB.products].sort((a,b)=>(b.updated||0)-(a.updated||0)).slice(0,400);
-  return P.map(p=>'- '+p.name+((p.aliases&&p.aliases.length)?' ('+p.aliases.slice(0,6).join(', ')+')':'')).join('\n')||'(none yet)';
+  return P.map(p=>'- '+p.name+((p.aliases&&p.aliases.length)?' ('+p.aliases.slice(0,6).join(', ')+')':'')+((p.fix&&p.fix.length)?' [only when the WHOLE spoken name is exactly: '+p.fix.slice(-5).map(f=>'"'+f+'"').join(' / ')+']':'')).join('\n')||'(none yet)';
 }
 const NUM_HELP='Numbers: convert spoken number words to exact digits. Examples: पैंतालीस=45, पासष्ठ/पासष्ट=65, एकशे वीस=120, दीडशे=150, अडीचशे=250, चौदाशे साठ / चौदह सौ साठ / "14 से 60" = 1460, साडे बावन्न / साढ़े बावन = 52.5, सवा सौ = 125, "40 रुपये 50 पैसे" = 40.5.';
 function promptFor(mode){
@@ -1070,9 +1086,11 @@ function gemErrMsg(err){
 // match: पहले AI का बताया नाम, फिर हमारी अपनी sound-matching
 function resolveProduct(it,ask){
   const byName=n=>{ const k=rawKey(n); return DB.products.find(p=>rawKey(p.name)===k) || DB.products.find(p=>(p.aliases||[]).some(a=>rawKey(a)===k)); };
+  const byFix=n=>{ const k=rawKey(n); return k?DB.products.find(p=>(p.fix||[]).some(f=>rawKey(f)===k)):null; };
   let p=null;
-  if(it.match) p=byName(it.match);
-  if(!p && it.name) p=byName(it.name);
+  if(it.name) p=byName(it.name);                       // जो सुना वह किसी प्रोडक्ट का असली नाम है → वही
+  if(!p && it.name){ p=byFix(it.name); if(p) it.fixed=it.name; }   // याद किया सुधार (हूबहू)
+  if(!p && it.match) p=byName(it.match);
   if(!p && (it.name||it.match)){
     const r=rankProducts(it.name||it.match,DB.products,!!ask)[0];
     if(r && r.score>=(ask?ASK_THRESHOLD:SET_THRESHOLD)) p=r.p;
@@ -1187,7 +1205,7 @@ function handleAI(r,mode){
     const rows=[];
     items.forEach(it=>{
       const p=resolveProduct(it,false);
-      const row={name:it.name||it.match,sell:it.sell,buy:it.buy,unit:it.unit||'',pid:p?p.id:''};
+      const row={name:it.name||it.match,aiName:it.name||it.match,fixFrom:it.fixed||'',sell:it.sell,buy:it.buy,unit:it.unit||'',pid:p?p.id:''};
       const dup=row.pid?rows.findIndex(x=>x.pid===row.pid):-1;      // एक ही प्रोडक्ट दो बार → आखिरी वाला
       if(dup>=0) rows[dup]=row; else rows.push(row);
     });
@@ -1231,10 +1249,124 @@ function candOptions(row){
 }
 function rowDiff(row){
   const p=row.pid?findById(row.pid):null;
+  const fx=(p&&row.fixFrom)?'<div style="color:var(--gold1);margin-bottom:3px">🧠 सुना "'+esc(row.fixFrom)+'" → याद से <b>'+esc(p.name)+'</b></div>':'';
+  return fx+rowDiff0(row,p);
+}
+function rowDiff0(row,p){
   if(!p) return '<span class="rTag new" style="margin:0">नया जुड़ेगा</span>';
   if(row.sell && +row.sell===+p.rate) return 'रेट वही है: <b>₹'+fmtRate(p.rate)+'</b>';
   return 'पुराना <s>₹'+fmtRate(p.rate)+'</s> → नया <b>₹'+(row.sell?fmtRate(row.sell):'?')+'</b>';
 }
+// ---------------- English टाइप → मराठी (देवनागरी) ----------------
+const TR_KEEP=/^(ml|kg|g|gm|gms|gram|grams|ltr|lt|l|pcs|pc|pkt|no|nos|mm|cm|x)$/i;
+const TR_V={a:['अ',''],aa:['आ','ा'],A:['आ','ा'],i:['इ','ि'],ii:['ई','ी'],ee:['ई','ी'],I:['ई','ी'],u:['उ','ु'],uu:['ऊ','ू'],oo:['ऊ','ू'],U:['ऊ','ू'],e:['ए','े'],ai:['ऐ','ै'],ei:['ऐ','ै'],o:['ओ','ो'],au:['औ','ौ'],ou:['औ','ौ'],ri:['ऋ','ृ']};
+const TR_C={ksh:'क्ष',dny:'ज्ञ',gny:'ज्ञ',chh:'छ',Ch:'छ',ch:'च',sh:'श',Sh:'ष',kh:'ख',gh:'घ',jh:'झ',Th:'ठ',th:'थ',Dh:'ढ',dh:'ध',ph:'फ',bh:'भ',k:'क',g:'ग',c:'क',q:'क',j:'ज',z:'झ',T:'ट',t:'त',D:'ड',d:'द',N:'ण',n:'न',p:'प',f:'फ',b:'ब',m:'म',y:'य',r:'र',L:'ळ',l:'ल',v:'व',w:'व',s:'स',S:'श',h:'ह',x:'क्स'};
+const TR_VK=Object.keys(TR_V).sort((a,b)=>b.length-a.length), TR_CK=Object.keys(TR_C).sort((a,b)=>b.length-a.length);
+function trLocal(w){
+  if(!/[a-z]/i.test(w)||TR_KEEP.test(w)) return w;
+  // बड़े अक्षर सिर्फ T D N L S Sh Th Dh Ch के लिए; बाकी छोटे
+  // फ़ोन का कीबोर्ड पहला अक्षर बड़ा कर देता है → पहला अक्षर/पूरा बड़ा शब्द छोटा मानो
+  if(w===w.toUpperCase()) w=w.toLowerCase(); else w=w[0].toLowerCase()+w.slice(1);
+  w=w.replace(/[A-Z]/g,(ch,i)=>/[TDNLS]/.test(ch)||(/[CS]/.test(ch)&&w[i+1]==='h')?ch:ch.toLowerCase());
+  let out='',i=0,prevC=false;
+  const isC=k=>TR_CK.some(c=>w.startsWith(c,k));
+  while(i<w.length){
+    const ch=w[i];
+    if(!/[a-z]/i.test(ch)){ out+=ch; prevC=false; i++; continue; }
+    let c=TR_CK.find(k=>w.startsWith(k,i));
+    if(c){
+      // न/म के बाद व्यंजन → अनुस्वार
+      if((c==='n'||c==='m')&&prevC===false&&out&&i+1<w.length&&isC(i+1)&&!w.startsWith('h',i+1)){ out+='ं'; i++; continue; }
+      if(prevC) out+='्';
+      out+=TR_C[c]; i+=c.length; prevC=true; continue;
+    }
+    let v=TR_VK.find(k=>w.startsWith(k,i));
+    if(!v){ i++; continue; }
+    const end=i+v.length>=w.length;
+    let [ind,mat]=TR_V[v];
+    if(end&&prevC){ if(v==='i') mat='ी'; if(v==='u') mat='ू'; if(v==='a') mat='ा'; }
+    if(end&&!prevC&&v==='a'&&/[iI]$/.test(w.slice(0,i))){ ind='या'; }
+    out+=prevC?mat:ind; prevC=false; i+=v.length;
+  }
+  return out;
+}
+const trCache={};
+let trNet=true;
+async function trFetch(w){
+  const k=w.toLowerCase();
+  if(trCache[k]) return trCache[k];
+  const loc=trLocal(w);
+  if(!trNet||!navigator.onLine) return [loc];
+  try{
+    const ctl=new AbortController(); const t=setTimeout(()=>ctl.abort(),2500);
+    const r=await fetch('https://inputtools.google.com/request?text='+encodeURIComponent(k)+'&itc=mr-t-i0-und&num=5&cp=0&cs=1&ie=utf-8&oe=utf-8',{signal:ctl.signal});
+    clearTimeout(t);
+    const j=await r.json();
+    const list=(j&&j[0]==='SUCCESS'&&j[1]&&j[1][0]&&j[1][0][1])||[];
+    const all=[...new Set([...list,loc])].slice(0,5);
+    trCache[k]=all; return all;
+  }catch(e){ trNet=false; setTimeout(()=>trNet=true,60000); return [loc]; }
+}
+function trBest(w){ const k=w.toLowerCase(); return (trCache[k]&&trCache[k][0])||trLocal(w); }
+function trWords(s,keep){ return String(s).replace(/[A-Za-z]+/g,m=>(keep&&keep.has(m.toLowerCase()))?m:trBest(m)); }
+async function trText(s){ const ws=String(s).match(/[A-Za-z]+/g)||[]; await Promise.all(ws.filter(w=>!TR_KEEP.test(w)).map(trFetch)); return trWords(s); }
+function trOn(){ return S.trOn!==false; }
+// किसी नाम वाले input पर लगाओ: टाइप करते वक्त नीचे मराठी सुझाव, space/बाहर जाने पर अपने आप बदल
+function attachTr(inp){
+  if(!inp||inp.dataset.tr) return; inp.dataset.tr='1';
+  const keep=new Set(); inp._trKeep=keep;
+  const bar=document.createElement('div'); bar.className='trBar'; inp.insertAdjacentElement('afterend',bar);
+  const fire=()=>inp.dispatchEvent(new Event('input',{bubbles:true}));
+  const curWord=()=>{ const v=inp.value, c=inp.selectionStart??v.length; const left=v.slice(0,c).match(/[A-Za-z]+$/); const right=v.slice(c).match(/^[A-Za-z]*/); if(!left) return null; return {s:c-left[0].length,e:c+right[0].length,w:left[0]+right[0]}; };
+  const replace=(s,e,txt)=>{ const v=inp.value; inp.value=v.slice(0,s)+txt+v.slice(e); const pos=s+txt.length; try{inp.setSelectionRange(pos,pos);}catch(_){} fire(); };
+  let tmr=null, seq=0;
+  const show=async()=>{
+    const cw=curWord(); if(!trOn()||!cw||TR_KEEP.test(cw.w)){ bar.innerHTML=''; return; }
+    const my=++seq; const list=await trFetch(cw.w); if(my!==seq) return;
+    bar.innerHTML=list.map(x=>`<button type="button" class="trChip" data-t="${esc(x)}">${esc(x)}</button>`).join('')+`<button type="button" class="trChip en" data-keep="${esc(cw.w)}">${esc(cw.w)}</button>`;
+  };
+  inp.addEventListener('input',e=>{ if(!e.isTrusted) return;
+    if(!trOn()) return;
+    const v=inp.value, c=inp.selectionStart??v.length;
+    // शब्द के बाद space/comma → पिछला English शब्द बदलो
+    if(/[\s,]$/.test(v.slice(0,c))){
+      const m=v.slice(0,c-1).match(/[A-Za-z]+$/);
+      if(m&&!TR_KEEP.test(m[0])&&!keep.has(m[0].toLowerCase())){ const s=c-1-m[0].length; replace(s,c-1,trBest(m[0])); }
+      bar.innerHTML=''; return;
+    }
+    clearTimeout(tmr); tmr=setTimeout(show,150);
+  });
+  bar.addEventListener('pointerdown',e=>e.preventDefault());
+  bar.addEventListener('click',e=>{
+    const b=e.target.closest('.trChip'); if(!b) return; const cw=curWord()||{s:inp.value.length,e:inp.value.length};
+    if(b.dataset.keep){ keep.add(b.dataset.keep.toLowerCase()); bar.innerHTML=''; return; }
+    replace(cw.s,cw.e,b.dataset.t); bar.innerHTML=''; inp.focus();
+  });
+  inp.addEventListener('blur',()=>setTimeout(()=>{ trFinish(inp); bar.innerHTML=''; },120));
+}
+function trFinish(inp){
+  if(!inp||!trOn()||!/[A-Za-z]/.test(inp.value)) return inp?inp.value:'';
+  const nv=trWords(inp.value,inp._trKeep);
+  if(nv!==inp.value){ inp.value=nv; inp.dispatchEvent(new Event('input',{bubbles:true})); }
+  return inp.value;
+}
+// पुराने नाम जिनमें English है (जैसे "ओम mirchi") — एक बार मराठी में, पुराना नाम दूसरे नाम में
+// v2.0.7: पुराने "दूसरे नाम" (ज़्यादातर गलत सुने नाम) अब सिर्फ हूबहू मिलान में — ताकि "मुरली" कभी "ओम मुरलीची" वाले प्रोडक्ट से न जुड़े
+function fixMigrate(){
+  if(!isOwner()||S.fixMig) return;
+  let n=0;
+  DB.products.forEach(p=>{ (p.aliases||[]).forEach(a=>{ if(addFix(p,a)) n++; }); p.aliases=[]; });
+  S.fixMig=1; save(); if(n) commit();
+}
+async function trFixOld(){
+  if(!isOwner()||!trOn()||S.trFixed) return;
+  const list=DB.products.filter(p=>/[A-Za-z]/.test(p.name)&&(p.name.match(/[A-Za-z]+/g)||[]).some(w=>!TR_KEEP.test(w)));
+  if(!list.length){ S.trFixed=1; save(); return; }
+  let n=0;
+  for(const p of list){ const nn=await trText(p.name); if(nn&&nn!==p.name){ addFix(p,p.name); p.name=nn; p.aliases=(p.aliases||[]).filter(a=>rawKey(a)!==rawKey(nn)); n++; } }
+  S.trFixed=1; save(); if(n){ commit(); renderAll(); toast('✔ '+n+' नाम मराठी में बदले'); }
+}
+
 function drawConfirm(){
   const P=pending; if(!P) return;
   const n=P.rows.length;
@@ -1259,6 +1391,7 @@ function drawConfirm(){
   const m=$('modal');
   ['pointerdown','touchstart','keydown','focusin'].forEach(ev=>m.addEventListener(ev,e=>{ if(e.target&&e.target.id==='cSave') return; stopAuto(); },{passive:true}));
   const box=$('cRows');
+  box.querySelectorAll('input[data-f="name"]:not([disabled])').forEach(attachTr);
   box.oninput=e=>{
     const el=e.target, card=el.closest('.cRow'); if(!card) return;
     const row=P.rows[+card.dataset.i], f=el.dataset.f;
@@ -1276,6 +1409,7 @@ function drawConfirm(){
   $('cCancel').onclick=()=>{ stopAuto(); pending=null; delete $('modal').dataset.lock; closeModal(); toast('रद्द किया — कुछ नहीं बदला'); };
   $('cAgain').onclick=()=>{ stopAuto(); pending=null; delete $('modal').dataset.lock; closeModal(); setTimeout(()=>$('micBtn').click(),250); };
   $('cSave').onclick=()=>{
+    box.querySelectorAll('input[data-f="name"]:not([disabled])').forEach(trFinish);
     const bad=P.rows.findIndex(r=>!r.sell || (!r.pid && !String(r.name||'').trim()));
     if(bad>=0){ toast('लाल वाले डिब्बे में रेट/नाम डालें या ✕ से हटाएं'); return; }
     stopAuto(); const rows=P.rows; pending=null; delete $('modal').dataset.lock; closeModal();
@@ -1292,10 +1426,11 @@ function saveRows(rows,heard){
     if(p){
       const old=p.rate; setRate(p,row.sell,row.unit);
       if(row.buy) p.buy=row.buy;
-      if(row.name && rawKey(row.name)!==rawKey(p.name)) addAlias(p,row.name);
+      if(row.aiName && rawKey(row.aiName)!==rawKey(p.name)) addFix(p,row.aiName);   // गलत सुना → अगली बार हूबहू वही सुने तो यही
       done.push({p,old,isNew:false});
     } else {
       const np=createProduct(row.name,row.sell,row.unit); if(row.buy) np.buy=row.buy;
+      if(row.aiName && rawKey(row.aiName)!==rawKey(np.name)) addFix(np,row.aiName);
       done.push({p:np,old:null,isNew:true});
     }
   });
@@ -1320,8 +1455,8 @@ const Sync={
   state:'off', last:0, t:null, es:null, err:'',
   on(){ return !!(S.dbUrl && S.shop); },
   url(){ return String(S.dbUrl).replace(/\/+$/,'')+'/vr/'+encodeURIComponent(S.shop)+'.json'; },
-  pack(){ const o={}; DB.products.forEach(p=>{ o[p.id]={n:p.name,r:p.rate,u:p.unit||'',a:(p.aliases||[]).slice(0,20),c:p.created||0,t:p.updated||0}; }); return o; },  // खरीद रेट नहीं भेजते
-  unpack(o){ return Object.keys(o||{}).map(id=>{ const x=o[id]||{}; return {id,name:String(x.n||''),rate:+x.r,unit:x.u||'',aliases:Array.isArray(x.a)?x.a:[],created:x.c||0,updated:x.t||0,seen:true}; }).filter(p=>p.name&&p.rate>0); },
+  pack(){ const o={}; DB.products.forEach(p=>{ o[p.id]={n:p.name,r:p.rate,u:p.unit||'',a:(p.aliases||[]).slice(0,20),x:(p.fix||[]).slice(-15),c:p.created||0,t:p.updated||0}; }); return o; },  // खरीद रेट नहीं भेजते
+  unpack(o){ return Object.keys(o||{}).map(id=>{ const x=o[id]||{}; return {id,name:String(x.n||''),rate:+x.r,unit:x.u||'',aliases:Array.isArray(x.a)?x.a:[],fix:Array.isArray(x.x)?x.x:[],created:x.c||0,updated:x.t||0,seen:true}; }).filter(p=>p.name&&p.rate>0); },
   setState(s,err){ this.state=s; this.err=err?(err.status?('HTTP '+err.status):String(err.msg||err)):''; this.renderPill(); },
   renderPill(){
     const el=$('syncPill'); if(!el) return;
@@ -1403,7 +1538,9 @@ function editModal(p){
      ${others.length?`<select id="fMergeTo" class="btn ghost" style="flex:2"><option value="">↪ किसमें मिलाएं (merge)…</option>${others.map(o=>`<option value="${o.id}">${esc(o.name)} — ₹${fmtRate(o.rate)}</option>`).join('')}</select><button class="btn silver" id="fMerge">Merge</button>`:''}
    </div><div class="mBtns"><button class="btn danger" id="fDel">🗑 डिलीट</button></div>`:''}`);
   $('fCancel').onclick=closeModal;
+  attachTr($('fName')); attachTr($('fAlias'));
   $('fSave').onclick=()=>{
+    trFinish($('fName')); trFinish($('fAlias'));
     const name=$('fName').value.trim(), rate=num($('fRate').value), buy=num($('fBuy').value), unit=$('fUnit').value;
     if(!name) return toast('नाम लिखें'); if(!rate) return toast('सही रेट लिखें');
     const aliases=$('fAlias').value.split(',').map(s=>s.trim()).filter(Boolean);
@@ -1418,7 +1555,7 @@ function editModal(p){
       real.name=name;
       if(real.rate!==rate||real.unit!==unit){ real.rate=rate; real.updated=Date.now(); }
       real.unit=unit; real.buy=buy||undefined; real.aliases=aliases.filter(a=>rawKey(a)!==rawKey(name)); real.seen=true;
-      if(rawKey(oldName)!==rawKey(name)) addAlias(real,oldName);
+      if(rawKey(oldName)!==rawKey(name)) addFix(real,oldName);   // पुराना (गलत) नाम सिर्फ हूबहू मिलान के लिए
       toast('✔ Save हुआ');
     }
     commit(); closeModal(); renderAll();
@@ -1523,6 +1660,7 @@ function settingsModal(){
    <div class="mBtns"><button class="btn gold" id="gSave">✔ Save + Test</button>${S.gKey?'<button class="btn ghost" id="gClear">key हटाएं</button>':''}</div>
    ${S.gKey?'<div class="mBtns"><button class="btn silver" id="gDiag">🔍 Gemini जाँच</button></div><div class="linkBox" id="gLog" style="display:none;font-size:11px;line-height:1.5"></div>':''}
    <div class="rOld" id="gMsg" style="margin-top:6px;min-height:18px">${S.gModel?'Model: '+esc(S.gModel)+' · इस फ़ोन से '+(S.gUses||0)+' बार':''}</div>
+   <div class="setRow"><div class="l">✍ English में टाइप → मराठी<small>mirchi लिखें तो मिर्ची बनेगा; नीचे सुझाव दिखेंगे</small></div><label class="switch"><input type="checkbox" id="sTr" ${S.trOn!==false?'checked':''}><span></span></label></div>
    <div class="setRow"><div class="l">⚡ तेज़ जवाब (दो model एक साथ)<small>3 सेकंड में जवाब न आए तो flash-lite भी पूछे — बंद करें तो सिर्फ एक model</small></div><label class="switch"><input type="checkbox" id="sRace" ${S.gRace!==false?'checked':''}><span></span></label></div>
    ${o?`<div class="setRow"><div class="l">⏱ 2 सेकंड बाद अपने आप Save<small>लिस्ट दिखेगी; छूने पर रुकेगी। बंद करें तो हर बार ✔ दबाना होगा</small></div><label class="switch"><input type="checkbox" id="sAuto" ${S.auto2!==false?'checked':''}><span></span></label></div>`:''}
    <div class="setRow"><div class="l">Free voice की भाषा<small>सिर्फ तब, जब Gemini key न हो</small></div>
@@ -1579,6 +1717,7 @@ function settingsModal(){
   };
   const gc=$('gClear'); if(gc) gc.onclick=()=>{ S.gKey=''; S.gModel=null; S.gModels=null; save(); renderAll(); settingsModal(); toast('key हटा दी'); };
   $('sRace').onchange=e=>{S.gRace=e.target.checked;save()};
+  $('sTr').onchange=e=>{S.trOn=e.target.checked;save()};
   const sa=$('sAuto'); if(sa) sa.onchange=e=>{S.auto2=e.target.checked;save()};
   if(staff){
     $('stRef').onclick=()=>{ Sync.refresh(); toast('⟳ रेट मंगा रहा हूँ'); };
@@ -1620,7 +1759,7 @@ function settingsModal(){
       const rd=new FileReader();
       rd.onload=()=>{ try{ const d=JSON.parse(rd.result); if(!Array.isArray(d.products)) throw 0;
           lastAction={type:'batch',snap:snapshot()};
-          DB.products=d.products.filter(p=>p&&p.name&&p.rate>0).map(p=>({id:p.id||uid(),name:String(p.name),rate:+p.rate,buy:num(p.buy)||undefined,unit:p.unit||'',aliases:p.aliases||[],created:p.created||Date.now(),updated:p.updated||Date.now(),seen:true}));
+          DB.products=d.products.filter(p=>p&&p.name&&p.rate>0).map(p=>({id:p.id||uid(),name:String(p.name),rate:+p.rate,buy:num(p.buy)||undefined,unit:p.unit||'',aliases:p.aliases||[],fix:p.fix||[],created:p.created||Date.now(),updated:p.updated||Date.now(),seen:true}));
           commit(); closeModal(); renderAll(); toast('✔ '+DB.products.length+' प्रोडक्ट वापस आए');
         }catch(err){ toast('❌ गलत फाइल'); } };
       rd.readAsText(f);
@@ -1687,6 +1826,8 @@ $('result').onclick=e=>{
   if(isStaff()) S.mode='helper';
   renderAll();
   Sync.start();
+  fixMigrate();
+  setTimeout(()=>{ trFixOld().catch(()=>{}); },1500);
   if(!S.pin && !isStaff()) setTimeout(setupPin,1300);
   setTimeout(()=>{ const sp=$('splash'); sp.classList.add('hide'); setTimeout(()=>sp.remove(),600); },900);
 })();
