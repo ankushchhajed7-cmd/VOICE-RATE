@@ -3,7 +3,9 @@
 <head>
 <!--
   VOICE RATE — Ankush Kirana
-  Version: v2.0.11  (13 Dec 2026)
+  Version: v2.1.0  (13 Dec 2026)
+  v2.1.0 — 🎙 मेरी आवाज़ सिखाएँ: एक बार 9 वाक्य पढ़ें; हर बार उनमें से 2 recording + सही text Gemini को
+           उदाहरण के तौर पर जाते हैं (आपकी आवाज़, अंक और साइज़ बोलने का ढंग). Settings से दोबारा/हटाएँ.
   v2.0.11 — 🧠 याद भी साइज़ जाँचेगी: "मुरली तेल 5 लीटर" कभी "15 किलो" पर नहीं; पुरानी गलत यादें खुलते ही हटती हैं;
            ✎ में "याद किए नाम" दिखते हैं और ✕ से हटा सकते हैं.
   v2.0.10 — ग्राम/किलो/ml के हर साइज़ की जाँच; "पाव किलो", "अर्धा किलो", "दीड किलो", "1/2 किलो" भी साइज़ माने जाते हैं.
@@ -358,7 +360,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
     </div>
   </header>
   <div class="infoBar">
-    <span class="verPill" id="verPill">v2.0.11</span>
+    <span class="verPill" id="verPill">v2.1.0</span>
     <span class="clock" id="clock">--</span>
     <span class="syncPill" id="syncPill">☁ Sync बंद</span>
   </div>
@@ -390,7 +392,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
   </div>
   <input class="search" id="search" type="search" placeholder="🔍  प्रोडक्ट खोजें…" autocomplete="off">
   <div class="list" id="list"></div>
-  <div class="ver" id="ver">VOICE RATE v2.0.11 · Ankush New Vision</div>
+  <div class="ver" id="ver">VOICE RATE v2.1.0 · Ankush New Vision</div>
 </div>
 
 <div class="bottomBar" id="bottomBar">
@@ -402,7 +404,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
 
 <script>
 'use strict';
-const APP_VERSION = 'v2.0.11';
+const APP_VERSION = 'v2.1.0';
 
 // ===================== CORE-START (parsing + matching, no DOM) =====================
 const HI_NUMS = ['एक','दो','तीन','चार','पांच','छह','सात','आठ','नौ','दस','ग्यारह','बारह','तेरह','चौदह','पंद्रह','सोलह','सत्रह','अठारह','उन्नीस','बीस',
@@ -1070,7 +1072,15 @@ async function gemAsk(parts,log,validate){
 }
 async function gemListen(wav,mode){
   const b64=await blobToB64(wav);
-  const text=await gemAsk([{text:promptFor(mode)},{inline_data:{mime_type:'audio/wav',data:b64}}],null,t=>{ const j=parseJsonLoose(t); return !!(j&&Array.isArray(j.items)); });
+  const parts=[{text:promptFor(mode)}];
+  const ex=mode==='set'?VX.pick(S.vxN==null?2:S.vxN):[];
+  if(ex.length){
+    parts.push({text:'VOICE EXAMPLES — recordings of THIS SAME shop owner reading known sentences, with the correct answer. Learn how he pronounces product names, pack sizes (लीटर/किलो/ग्राम/ml) and numbers. Do NOT copy the example products into the answer; extract only what he says in the NEW audio at the end.'});
+    ex.forEach((e,i)=>{ parts.push({inline_data:{mime_type:'audio/wav',data:e.b64}}); parts.push({text:'Example '+(i+1)+' — he said: "'+e.text+'" → items: '+JSON.stringify(e.items)}); });
+    parts.push({text:'NEW AUDIO (answer only for this):'});
+  }
+  parts.push({inline_data:{mime_type:'audio/wav',data:b64}});
+  const text=await gemAsk(parts,null,t=>{ const j=parseJsonLoose(t); return !!(j&&Array.isArray(j.items)); });
   const j=parseJsonLoose(text);
   if(!j) throw {kind:'parse',body:text};
   const items=(Array.isArray(j.items)?j.items:[]).map(x=>({name:String(x.name||'').trim(),match:String(x.match||'').trim(),sell:num(x.sell),buy:num(x.buy),unit:normUnit(x.unit)})).filter(x=>x.name||x.match);
@@ -1143,7 +1153,8 @@ function micError(e){
   $('heard').textContent = n==='NotAllowedError'||n==='SecurityError' ? (IN_APK?'माइक की अनुमति दें (फ़ोन Settings → Apps → VOICE RATE → Permissions)':'माइक की अनुमति दें (Chrome settings)')
     : n==='NotFoundError' ? 'माइक नहीं मिला' : n==='NotReadableError' ? 'माइक नहीं खुला — कोई और ऐप माइक चला रहा है?' : 'माइक नहीं खुला: '+(n||e);
 }
-async function recordStart(){
+async function recordStart(opt){
+  opt=opt||{};
   if('speechSynthesis' in window) speechSynthesis.cancel();
   let stream;
   try{ stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}}); }
@@ -1159,7 +1170,7 @@ async function recordStart(){
   const owner=isOwner();
   // मालिक कई प्रोडक्ट बोलता है — बीच में रुक सकता है, इसलिए 2.5 सेकंड चुप रहने पर बंद (या बटन दबाकर)
   const st={stream,ctx,src,proc,mute,bufs:[],len:0,rate:ctx.sampleRate,spoke:false,peak:0,start:Date.now(),lastLoud:Date.now(),
-            silence:owner?1500:1200, max:owner?60000:15000, mode:owner?'set':'ask'};
+            silence:opt.silence||(owner?1500:1200), max:opt.max||(owner?60000:15000), mode:owner?'set':'ask', onDone:opt.onDone||null, onTick:opt.onTick||null};
   proc.onaudioprocess=ev=>{
     if(recState!==st) return;
     const c=new Float32Array(ev.inputBuffer.getChannelData(0));
@@ -1168,10 +1179,11 @@ async function recordStart(){
     const rms=Math.sqrt(sum/c.length), now=Date.now();
     if(rms>0.015){ st.spoke=true; st.lastLoud=now; }
     const sec=Math.floor((now-st.start)/1000);
-    $('timer').textContent='● '+Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');
+    if(st.onTick) st.onTick(sec); else $('timer').textContent='● '+Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');
     if((st.spoke && now-st.lastLoud>st.silence) || now-st.start>st.max || (!st.spoke && now-st.start>7000)) stopRec();
   };
   recState=st;
+  if(st.onDone) return st;
   $('micBtn').classList.add('listening','rec');
   $('heard').textContent=owner?'🎙 बोलिए… खत्म हो तो बटन दबाएं':'🎙 पूछिए…';
 }
@@ -1199,7 +1211,16 @@ function encodeWav(bufs,len,inRate,outRate,peak){
   new Int16Array(buf,44).set(pcm);
   return new Blob([buf],{type:'audio/wav'});
 }
+function trimWav(st){
+  const loud=st.bufs.map(b=>{ let s2=0; for(let i=0;i<b.length;i+=4) s2+=b[i]*b[i]; return Math.sqrt(s2/(b.length/4))>0.015; });
+  let a=loud.indexOf(true), z=loud.lastIndexOf(true);
+  let bufs=st.bufs;
+  if(a>=0){ a=Math.max(0,a-3); z=Math.min(st.bufs.length-1,z+4); bufs=st.bufs.slice(a,z+1); }
+  const len=bufs.reduce((n,b)=>n+b.length,0);
+  return {wav:encodeWav(bufs,len,st.rate,16000,st.peak),sec:len/st.rate};
+}
 async function finishRec(st){
+  if(st.onDone){ if(!st.spoke||st.len<st.rate*0.3) return st.onDone(null); const t=trimWav(st); return st.onDone(t.wav,t.sec); }
   if(!st.spoke || st.len<st.rate*0.3){ $('heard').textContent='कुछ सुनाई नहीं दिया — फिर दबाएं'; return; }
   // आगे-पीछे की चुप्पी काटो (छोटी फ़ाइल = जल्दी जवाब)
   const loud=st.bufs.map(b=>{ let s2=0; for(let i=0;i<b.length;i+=4) s2+=b[i]*b[i]; return Math.sqrt(s2/(b.length/4))>0.015; });
@@ -1697,6 +1718,64 @@ $('modeChip').onclick=()=>{
 };
 
 // ---------------- settings ----------------
+// ---------------- 🎙 मेरी आवाज़ सिखाएँ (उदाहरण recordings, सिर्फ इसी फ़ोन में) ----------------
+const VX={
+  list:[], db:null,
+  open(){ return new Promise(res=>{ if(this.db) return res(this.db); try{ const r=indexedDB.open('voiceRateVX',1); r.onupgradeneeded=()=>r.result.createObjectStore('clips',{keyPath:'id'}); r.onsuccess=()=>{this.db=r.result;res(this.db)}; r.onerror=()=>res(null); }catch(e){ res(null); } }); },
+  async load(){ const db=await this.open(); if(!db) return; await new Promise(res=>{ const q=db.transaction('clips').objectStore('clips').getAll(); q.onsuccess=()=>{ this.list=(q.result||[]).sort((a,b)=>a.id-b.id); res(); }; q.onerror=()=>res(); }); },
+  async put(rec){ const db=await this.open(); if(!db) return; await new Promise(res=>{ const t=db.transaction('clips','readwrite'); t.objectStore('clips').put(rec); t.oncomplete=res; t.onerror=res; }); this.list=this.list.filter(x=>x.id!==rec.id).concat(rec).sort((a,b)=>a.id-b.id); },
+  async clear(){ const db=await this.open(); if(db) await new Promise(res=>{ const t=db.transaction('clips','readwrite'); t.objectStore('clips').clear(); t.oncomplete=res; t.onerror=res; }); this.list=[]; },
+  pick(n){ if(!n||!this.list.length) return []; const multi=this.list.filter(x=>x.items.length>1), one=this.list.filter(x=>x.items.length<=1);
+    const out=[]; if(multi.length) out.push(multi[Math.floor(Math.random()*multi.length)]);
+    const rest=[...one].sort(()=>Math.random()-.5); while(out.length<n&&rest.length) out.push(rest.shift()); return out.slice(0,n); }
+};
+const VX_DEFAULT=[['साखर',44],['शेंगदाणा पाव किलो',35],['मुरली तेल 5 लीटर',760],['तूर डाळ 1 किलो',140],['पोहे 500 ग्राम',30],['फॉर्च्यून तेल 1 लीटर',165],['चहा अर्धा किलो',260],['रवा',45]];
+function vxSentences(){
+  const P=[...DB.products].filter(p=>p.rate>0);
+  const sized=P.filter(p=>sizeOf(p.name)), plain=P.filter(p=>!sizeOf(p.name));
+  const pickP=[]; const seenBase=new Set();
+  for(const p of [...sized,...plain]){ const b=baseName(p.name)+'|'+(sizeOf(p.name)?sizeOf(p.name).dim:''); if(seenBase.has(b)&&pickP.length<4) continue; seenBase.add(b); pickP.push(p); if(pickP.length>=8) break; }
+  const one=pickP.map(p=>({text:p.name+' '+fmtRate(p.rate),items:[{name:p.name,match:p.name,sell:+p.rate,buy:null,unit:p.unit||''}]}));
+  for(const [n,r] of VX_DEFAULT){ if(one.length>=8) break; if(!one.some(x=>rawKey(x.items[0].name)===rawKey(n))) one.push({text:n+' '+r,items:[{name:n,match:'',sell:r,buy:null,unit:''}]}); }
+  const a=one[0].items[0], b=one[1].items[0];
+  const multi={text:a.name+' '+fmtRate(a.sell)+', '+b.name+' '+fmtRate(b.sell),items:[a,b]};
+  return [multi,...one.slice(0,8)].map((x,i)=>({id:i+1,...x}));
+}
+let vxRec=null;
+async function voiceTrainModal(){
+  await VX.load();
+  if(!S.vxSent){ S.vxSent=vxSentences(); save(); }
+  const L=S.vxSent;
+  const done=id=>VX.list.some(x=>x.id===id);
+  const draw=()=>{
+    const n=L.filter(x=>done(x.id)).length;
+    openModal(`<h3 class="goldText">🎙 मेरी आवाज़ सिखाएँ</h3>
+      <div class="heardBox" style="font-style:normal">हर लाइन का 🎙 दबाकर <b>जैसा लिखा है वैसा ही</b> अपनी आम आवाज़ में बोलें (रुकते ही रिकॉर्डिंग बंद)। ${n}/${L.length} तैयार।</div>
+      <div id="vxList">${L.map(x=>`<div class="cRow frame silver" data-id="${x.id}" style="display:flex;align-items:center;gap:8px">
+        <div style="flex:1;font-weight:700">${done(x.id)?'✔ ':''}${esc(x.text)}<div class="rOld vxSt" style="font-weight:500"></div></div>
+        ${done(x.id)?`<button class="btn ghost" data-play="${x.id}" style="flex:0 0 auto;padding:8px 10px">▶</button>`:''}
+        <button class="btn ${done(x.id)?'silver':'gold'}" data-rec="${x.id}" style="flex:0 0 auto;padding:8px 12px">🎙</button></div>`).join('')}</div>
+      <div class="mBtns"><button class="btn gold" id="vxDone">✔ हो गया</button><button class="btn ghost" id="vxNew">↻ नए वाक्य</button></div>`);
+    $('vxDone').onclick=()=>{ if(vxRec) stopRec(); closeModal(); toast(n?('✔ '+n+' उदाहरण तैयार — अब Gemini आपकी आवाज़ के उदाहरण भी देखेगा'):'कोई उदाहरण नहीं'); };
+    $('vxNew').onclick=async()=>{ if(!confirmInline('vxNew','पुरानी recordings हटेंगी — फिर दबाएं')) return; await VX.clear(); S.vxSent=vxSentences(); save(); voiceTrainModal(); };
+    $('vxList').onclick=async e=>{
+      const pb=e.target.closest('[data-play]'); if(pb){ const r=VX.list.find(x=>x.id===+pb.dataset.play); if(r){ new Audio('data:audio/wav;base64,'+r.b64).play().catch(()=>{}); } return; }
+      const rb=e.target.closest('[data-rec]'); if(!rb) return;
+      if(vxRec){ stopRec(); return; }
+      const id=+rb.dataset.rec, row=rb.closest('.cRow'), stx=row.querySelector('.vxSt'), item=L.find(x=>x.id===id);
+      rb.textContent='⏹'; rb.classList.add('danger'); stx.textContent='🎙 बोलिए…';
+      vxRec=await recordStart({silence:1300,max:12000,onTick:s=>{ stx.textContent='● '+s+' सेकंड'; },onDone:async(wav,sec)=>{
+        vxRec=null;
+        if(!wav){ stx.textContent='कुछ सुनाई नहीं दिया — फिर 🎙'; rb.textContent='🎙'; rb.classList.remove('danger'); return; }
+        const b64=await blobToB64(wav);
+        await VX.put({id,text:item.text,items:item.items,b64,sec:Math.round(sec*10)/10,at:Date.now()});
+        draw();
+      }});
+      if(!vxRec){ stx.textContent='माइक नहीं खुला'; rb.textContent='🎙'; rb.classList.remove('danger'); }
+    };
+  };
+  draw();
+}
 function settingsModal(){
   const o=isOwner(), staff=isStaff();
   const syncBlock = staff ? `
@@ -1721,6 +1800,8 @@ function settingsModal(){
    <div class="mBtns"><button class="btn gold" id="gSave">✔ Save + Test</button>${S.gKey?'<button class="btn ghost" id="gClear">key हटाएं</button>':''}</div>
    ${S.gKey?'<div class="mBtns"><button class="btn silver" id="gDiag">🔍 Gemini जाँच</button></div><div class="linkBox" id="gLog" style="display:none;font-size:11px;line-height:1.5"></div>':''}
    <div class="rOld" id="gMsg" style="margin-top:6px;min-height:18px">${S.gModel?'Model: '+esc(S.gModel)+' · इस फ़ोन से '+(S.gUses||0)+' बार':''}</div>
+   ${isOwner()&&S.gKey?`<div class="setRow"><div class="l">🎙 मेरी आवाज़ सिखाएँ<small>एक बार 9 वाक्य पढ़ें — हर बार कुछ उदाहरण Gemini को जाते हैं · <span id="vxCount">…</span></small></div><button class="btn gold" id="sVx">शुरू करें</button></div>
+   <div class="setRow"><div class="l">हर बार कितने उदाहरण भेजें<small>ज़्यादा = ज़्यादा सही, पर थोड़ा धीमा (हर उदाहरण ~0.5 सेकंड)</small></div><select id="sVxN" class="btn ghost" style="flex:0 0 auto">${[0,1,2,3].map(n=>`<option value="${n}" ${(S.vxN==null?2:S.vxN)===n?'selected':''}>${n}</option>`).join('')}</select></div>`:''}
    <div class="setRow"><div class="l">✍ English में टाइप → मराठी<small>mirchi लिखें तो मिर्ची बनेगा; नीचे सुझाव दिखेंगे</small></div><label class="switch"><input type="checkbox" id="sTr" ${S.trOn!==false?'checked':''}><span></span></label></div>
    <div class="setRow"><div class="l">⚡ तेज़ जवाब (दो model एक साथ)<small>3 सेकंड में जवाब न आए तो flash-lite भी पूछे — बंद करें तो सिर्फ एक model</small></div><label class="switch"><input type="checkbox" id="sRace" ${S.gRace!==false?'checked':''}><span></span></label></div>
    ${o?`<div class="setRow"><div class="l">⏱ 2 सेकंड बाद अपने आप Save<small>लिस्ट दिखेगी; छूने पर रुकेगी। बंद करें तो हर बार ✔ दबाना होगा</small></div><label class="switch"><input type="checkbox" id="sAuto" ${S.auto2!==false?'checked':''}><span></span></label></div>`:''}
@@ -1779,6 +1860,7 @@ function settingsModal(){
   const gc=$('gClear'); if(gc) gc.onclick=()=>{ S.gKey=''; S.gModel=null; S.gModels=null; save(); renderAll(); settingsModal(); toast('key हटा दी'); };
   $('sRace').onchange=e=>{S.gRace=e.target.checked;save()};
   $('sTr').onchange=e=>{S.trOn=e.target.checked;save()};
+  if($('sVx')){ $('sVx').onclick=()=>voiceTrainModal(); $('sVxN').onchange=e=>{S.vxN=+e.target.value;save()}; VX.load().then(()=>{ const c=$('vxCount'); if(c) c.textContent=VX.list.length?(VX.list.length+' उदाहरण तैयार'):'अभी नहीं किया'; }); }
   const sa=$('sAuto'); if(sa) sa.onchange=e=>{S.auto2=e.target.checked;save()};
   if(staff){
     $('stRef').onclick=()=>{ Sync.refresh(); toast('⟳ रेट मंगा रहा हूँ'); };
@@ -1888,12 +1970,13 @@ $('result').onclick=e=>{
   renderAll();
   Sync.start();
   fixMigrate(); fixClean();
+  VX.load();
   setTimeout(()=>{ trFixOld().catch(()=>{}); },1500);
   if(!S.pin && !isStaff()) setTimeout(setupPin,1300);
   setTimeout(()=>{ const sp=$('splash'); sp.classList.add('hide'); setTimeout(()=>sp.remove(),600); },900);
 })();
 if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
-window.__VR={runAI,DB,handleSpeech,handleAI,renderAll,Sync,resolveProduct,scoreModel,parseJsonLoose,openConfirm};
+window.__VR={VX,vxSentences,gemListen,runAI,DB,handleSpeech,handleAI,renderAll,Sync,resolveProduct,scoreModel,parseJsonLoose,openConfirm};
 })(); }
 </script>
 </body>
