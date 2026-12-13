@@ -7,8 +7,8 @@ QR / Download page: **https://ankushchhajed7-cmd.github.io/VOICE-RATE/download/*
 - ✔ बोलकर रेट, ✔ जाँच लिस्ट, खरीद रेट, Poster (उनकी दुकान का नाम), 🎙 आवाज़ सिखाएँ, हेल्पर मोड (PIN), Backup फाइल।
 - ✖ Firebase नहीं: Sync, दुकान वाला फ़ोन, रोज़ का cloud Backup, "डालना बाकी" — सब बंद। Staff वाला code अंदर है पर उनके लिए बंद।
 - ✖ आपका कुछ नहीं: आपका Firebase URL, shop code, Gemini key, PIN, रेट — कुछ भी नहीं जाता (data अलग key `voiceRate.shop.v1` में)।
-- Chrome में link खोलें तो app नहीं चलता ("license वाले APK में चलता है")। सिर्फ APK में चलता है।
-  आप खुद Chrome में देखना चाहें तो link के आखिर में `#try` लगाएँ।
+- Chrome में link खोलें तो app नहीं चलता ("license वाले APK में चलता है")। सिर्फ license वाले APK में चलता है — कोई छूट नहीं।
+  खुद देखना हो तो APK install करके अपने device code की key बनाएँ।
 
 ## एक बार (पहली बार) — APK बनाना
 1. apk-factory → Actions → **Build APK** → Run workflow

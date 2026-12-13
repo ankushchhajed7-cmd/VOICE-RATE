@@ -3,7 +3,8 @@
 <head>
 <!--
   VOICE RATE — Ankush Kirana
-  Version: v2.4.0  (13 Dec 2026)
+  Version: v2.4.1  (13 Dec 2026)
+  v2.4.1 — दुकान वाला version: Chrome/browser में "#try" वाली छूट हटाई — अब सिर्फ license वाले APK में चलता है.
   v2.4.0 — 🏪 दूसरी दुकान वाला version (voice-rate-shop/): सिर्फ मालिक, Firebase नहीं, अपना दुकान का नाम,
            अपनी Gemini key, license वाला APK + QR download page (download/). Ankush का app वैसा ही.
   v2.3.1 — "आज का भाव" वाली पूरी लाइन हरे चौकोर डिब्बे में, Poster बटन साफ़ दिखने वाला.
@@ -389,7 +390,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
     </div>
   </header>
   <div class="infoBar">
-    <span class="verPill" id="verPill">v2.4.0</span>
+    <span class="verPill" id="verPill">v2.4.1</span>
     <span class="clock" id="clock">--</span>
     <span class="syncPill" id="syncPill">☁ Sync बंद</span>
   </div>
@@ -423,7 +424,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
   </div>
   <input class="search" id="search" type="search" placeholder="🔍  प्रोडक्ट खोजें…" autocomplete="off">
   <div class="list" id="list"></div>
-  <div class="ver" id="ver">VOICE RATE v2.4.0 · Ankush New Vision</div>
+  <div class="ver" id="ver">VOICE RATE v2.4.1 · Ankush New Vision</div>
 </div>
 
 <div class="bottomBar" id="bottomBar">
@@ -436,7 +437,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
 
 <script>
 'use strict';
-const APP_VERSION = 'v2.4.0';
+const APP_VERSION = 'v2.4.1';
 
 // ===================== CORE-START (parsing + matching, no DOM) =====================
 const HI_NUMS = ['एक','दो','तीन','चार','पांच','छह','सात','आठ','नौ','दस','ग्यारह','बारह','तेरह','चौदह','पंद्रह','सोलह','सत्रह','अठारह','उन्नीस','बीस',
@@ -2324,14 +2325,13 @@ setTimeout(checkUpdate,1500);
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ checkUpdate(); if(isStaff()&&Sync.on()&&Sync.state!=='live') Sync.listen(); } });
 
 // ---------------- 🏪 दूसरी दुकान वाला version: पहली बार की setup ----------------
-// License APK खुद जाँचता है (apk-factory)। Browser में खोला तो app नहीं चलता — सिर्फ "#try" से (Ankush की जाँच के लिए)।
-function shopAllowed(){
-  if(IN_APK) return true;
-  try{ if(/(^|[#&])try\b/.test(location.hash)) localStorage.setItem('vrShopTry','1'); return localStorage.getItem('vrShopTry')==='1'; }catch(e){ return false; }
-}
+// License APK खुद जाँचता है (apk-factory): बिना key के app खुलता ही नहीं। Browser में यह page कभी नहीं चलता — कोई छूट नहीं।
+function shopAllowed(){ return IN_APK; }
 function shopFirstRun(){
   if(!SHOP_ED) return;
   if(!shopAllowed()){
+    try{ localStorage.removeItem('vrShopTry'); }catch(e){}
+    $('micBtn').disabled=true; $('bottomBar').style.display='none';
     openModal(`<h3 class="goldText" style="text-align:center">🔒 VOICE RATE</h3>
       <div class="heardBox" style="font-style:normal;text-align:center">यह app सिर्फ license वाले VOICE RATE APK में चलता है।<br>APK जिसने app दिया उनसे लें।</div>`);
     $('modal').dataset.lock='1'; return;
@@ -2423,7 +2423,7 @@ $('result').onclick=e=>{
   setTimeout(()=>Missed.start(),300);
   VX.load();
   setTimeout(()=>{ trFixOld().catch(()=>{}); },1500);
-  if(SHOP_ED) setTimeout(shopFirstRun,1300);
+  if(SHOP_ED){ if(!shopAllowed()) shopFirstRun(); else setTimeout(shopFirstRun,1300); }
   else if(!S.pin && !isStaff()) setTimeout(setupPin,1300);
   setTimeout(()=>{ const sp=$('splash'); sp.classList.add('hide'); setTimeout(()=>sp.remove(),600); },900);
 })();
