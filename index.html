@@ -3,7 +3,9 @@
 <head>
 <!--
   VOICE RATE — Ankush Kirana
-  Version: v2.0.5  (13 Dec 2026)
+  Version: v2.0.6  (13 Dec 2026)
+  v2.0.6 — तेज़ Save: सबसे तेज़ model पहले, 3 सेकंड में जवाब न आए तो flash-lite भी, जो पहले सही जवाब दे वही; हर model का समय याद,
+           आवाज़ के आगे-पीछे की चुप्पी काटकर छोटी फ़ाइल, बोलना रुकने के 1.5 सेकंड बाद रिकॉर्डिंग बंद.
   v2.0.5 — जाँच से कारण मिला: Gemini 3 models पुरानी 'thinkingBudget 0' setting नहीं मानते और देर तक सोचते हैं.
            अब Gemini 3 / flash-latest को thinkingLevel 'minimal' पहले, हर model 25 सेकंड, आख़िर में तेज़ flash-lite, बंद model (404) list से बाहर.
   v2.0.4 — बोलने के बाद ✔ लिस्ट 2 सेकंड में अपने आप Save (छूने पर रुकती है, Settings से बंद), Gemini error पर पूरा कारण screen पर,
@@ -344,7 +346,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
     </div>
   </header>
   <div class="infoBar">
-    <span class="verPill" id="verPill">v2.0.5</span>
+    <span class="verPill" id="verPill">v2.0.6</span>
     <span class="clock" id="clock">--</span>
     <span class="syncPill" id="syncPill">☁ Sync बंद</span>
   </div>
@@ -376,7 +378,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
   </div>
   <input class="search" id="search" type="search" placeholder="🔍  प्रोडक्ट खोजें…" autocomplete="off">
   <div class="list" id="list"></div>
-  <div class="ver" id="ver">VOICE RATE v2.0.5 · Ankush New Vision</div>
+  <div class="ver" id="ver">VOICE RATE v2.0.6 · Ankush New Vision</div>
 </div>
 
 <div class="bottomBar" id="bottomBar">
@@ -388,7 +390,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
 
 <script>
 'use strict';
-const APP_VERSION = 'v2.0.5';
+const APP_VERSION = 'v2.0.6';
 
 // ===================== CORE-START (parsing + matching, no DOM) =====================
 const HI_NUMS = ['एक','दो','तीन','चार','पांच','छह','सात','आठ','नौ','दस','ग्यारह','बारह','तेरह','चौदह','पंद्रह','सोलह','सत्रह','अठारह','उन्नीस','बीस',
@@ -858,9 +860,10 @@ function gemReady(){
   return !!(S.gKey && !gemDown && navigator.onLine!==false && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && (window.AudioContext||window.webkitAudioContext));
 }
 // mode 'h': key header में + JSON (सामान्य) · mode 'q': key URL में, कोई extra header नहीं (browser का "preflight" नहीं लगता)
-async function gemFetch(path,body,ms,mode){
+async function gemFetch(path,body,ms,mode,sig){
   mode=mode||S.gMode||'h';
   const ctl=new AbortController(); let timedOut=false;
+  const onSig=()=>ctl.abort(); if(sig){ if(sig.aborted) ctl.abort(); else sig.addEventListener('abort',onSig); }
   const t=setTimeout(()=>{ timedOut=true; ctl.abort(); },ms||15000);
   const outer=aiCtl; const onOuter=()=>ctl.abort();
   if(outer){ if(outer.signal.aborted) ctl.abort(); else outer.signal.addEventListener('abort',onOuter); }
@@ -874,9 +877,10 @@ async function gemFetch(path,body,ms,mode){
     txt=await r.text();
   }catch(e){
     if(outer&&outer.signal.aborted) throw {kind:outer.signal.reason==='user'?'cancel':'timeout'};
+    if(sig&&sig.aborted) throw {kind:'race'};
     if(timedOut) throw {kind:'slow'};
     throw {kind:'net',msg:String(e)};
-  }finally{ clearTimeout(t); if(outer) outer.signal.removeEventListener('abort',onOuter); }
+  }finally{ clearTimeout(t); if(outer) outer.signal.removeEventListener('abort',onOuter); if(sig) sig.removeEventListener('abort',onSig); }
   if(!r.ok) throw {kind:'http',status:r.status,body:txt};
   try{ return JSON.parse(txt); }catch(e){ throw {kind:'http',status:r.status,body:txt}; }
 }
@@ -952,7 +956,7 @@ function parseJsonLoose(t){
   return null;
 }
 let gemNow='';   // अभी कौन सा model चल रहा है (इंतज़ार वाले text के लिए)
-async function gemAskModel(model,parts,log){
+async function gemAskModel(model,parts,log,sig){
   S.gCfgBy=S.gCfgBy||{};
   const GEM_CFGS=cfgsFor(model);
   for(let i=S.gCfgBy[model]||0;i<GEM_CFGS.length;){
@@ -960,12 +964,15 @@ async function gemAskModel(model,parts,log){
     if(Object.keys(GEM_CFGS[i]).length) body.generationConfig=GEM_CFGS[i];
     const t0=Date.now();
     try{
-      const j=await gemFetch('/models/'+encodeURIComponent(model)+':generateContent',body,25000);
-      if(log) log('✔ '+model+' · cfg '+i+' · '+((Date.now()-t0)/1000).toFixed(1)+' सेकंड');
+      const j=await gemFetch('/models/'+encodeURIComponent(model)+':generateContent',body,25000,null,sig);
+      const ms=Date.now()-t0; S.gLat=S.gLat||{}; S.gLat[model]=S.gLat[model]?Math.round(S.gLat[model]*.5+ms*.5):ms;
+      if(log) log('✔ '+model+' · cfg '+i+' · '+(ms/1000).toFixed(1)+' सेकंड');
       if(S.gCfgBy[model]!==i){ S.gCfgBy[model]=i; save(); }
       const c=(j.candidates||[])[0];
       return c&&c.content&&c.content.parts? c.content.parts.map(p=>p.text||'').join('') : '';
     }catch(err){
+      if(err.kind==='race') throw err;
+      if(err.kind==='slow'){ S.gLat=S.gLat||{}; S.gLat[model]=30000; }
       if(err.kind==='net' && (S.gMode||'h')==='h'){ if(log) log('↪ '+model+' धीमा/रुका — दूसरा तरीका (key URL में)'); S.gMode='q'; save(); continue; }
       if(log) log('✖ '+model+' · cfg '+i+' · '+((Date.now()-t0)/1000).toFixed(1)+' सेकंड · '+(err.kind==='http'?'HTTP '+err.status+' '+String(err.body||'').replace(/\s+/g,' ').slice(0,90):err.kind));
       if(err.kind==='http' && err.status===400 && /thinking|response_?mime|generation_?config|responseMimeType|Unknown name|not supported|Invalid value|invalid argument/i.test(err.body||'') && !/API key|API_KEY/i.test(err.body||'') && i<GEM_CFGS.length-1){ i++; continue; }
@@ -974,21 +981,63 @@ async function gemAskModel(model,parts,log){
   }
   throw {kind:'http',status:400,body:'no config worked'};
 }
-async function gemAsk(parts,log){
+// दो model: पहला तुरंत, दूसरा (lite) 3 सेकंड बाद या पहले के फेल होते ही — जो पहले सही जवाब दे, वही
+const HEDGE_MS=3000;
+function raceModels(models,parts,log,validate){
+  return new Promise((resolve,reject)=>{
+    let left=models.length, done=false, lastErr=null; const ctls=models.map(()=>new AbortController());
+    const started=models.map(()=>false), timers=[];
+    const start=k=>{
+      if(started[k]||done) return; started[k]=true; const m=models[k];
+      gemAskModel(m,parts,log,ctls[k].signal).then(text=>{
+        if(done) return;
+        if(validate && !validate(text)) throw {kind:'parse',body:text};
+        done=true; timers.forEach(clearTimeout); ctls.forEach((c,x)=>{ if(x!==k) c.abort(); }); resolve({model:m,text});
+      }).catch(err=>{
+        if(err&&err.kind==='http'&&err.status===404){ S.gModels=(S.gModels||[]).filter(x=>x!==m); save(); }
+        if(err&&err.kind==='http'&&(err.status===429||err.status>=500)){ S.gLat=S.gLat||{}; S.gLat[m]=30000; }
+        if(!(err&&err.kind==='race')) lastErr=err;
+        if(err&&(err.kind==='cancel'||err.kind==='timeout')){ if(!done){ done=true; timers.forEach(clearTimeout); ctls.forEach(c=>c.abort()); reject(err); } return; }
+        models.forEach((_,x)=>start(x));          // पहला फेल → बाकी तुरंत
+        if(--left===0 && !done){ done=true; reject(lastErr||{kind:'timeout'}); }
+      });
+    };
+    start(0);
+    for(let k=1;k<models.length;k++) timers.push(setTimeout(()=>start(k),HEDGE_MS));
+  });
+}
+async function gemAsk(parts,log,validate){
   await gemPickModel(false);
-  const list=[S.gModel,...(S.gModels||[]).filter(m=>m!==S.gModel)].filter(Boolean).slice(0,4);
+  const cand=[S.gModel,...(S.gModels||[]).filter(m=>m!==S.gModel)].filter(Boolean);
+  const lat=S.gLat||{};
+  const ordered=[...cand.filter(m=>lat[m]).sort((a,b)=>lat[a]-lat[b]),...cand.filter(m=>!lat[m])];
+  const lite=ordered.find(m=>/lite/i.test(m));
+  const main=ordered.find(m=>!/lite/i.test(m))||ordered[0];
+  const pair=S.gRace===false?[main]:[...new Set([main,lite||ordered.find(m=>m!==main)].filter(Boolean))];
   let lastErr=null;
+  gemNow=pair[0];
+  try{
+    const r=await raceModels(pair,parts,log,validate);
+    if(!/lite/i.test(r.model)) S.gModel=r.model; save();
+    gemNow=''; return r.text;
+  }catch(err){
+    lastErr=err; gemNow='';
+    if(err&&(err.kind==='cancel'||err.kind==='timeout')) throw err;
+    if(err&&err.kind==='http'&&!(err.status===404||err.status===429||err.status>=500||(err.status===400&&!/API key|API_KEY/i.test(err.body||'')))) throw err;
+  }
+  const list=ordered.filter(m=>!pair.includes(m)).slice(0,3);
   for(const model of list){
     gemNow=model;
     try{
       const text=await gemAskModel(model,parts,log);
+      if(validate && !validate(text)) throw {kind:'parse',body:text};
       if(S.gModel!==model){ S.gModel=model; save(); }   // जो जल्दी चला, अगली बार वही पहले
       return text;
     }catch(err){
       lastErr=err;
       if(err.kind==='http'&&err.status===404){ S.gModels=(S.gModels||[]).filter(m=>m!==model); if(S.gModel===model) S.gModel=S.gModels[0]||null; save(); }
       // धीमा / model नहीं मिला / model busy / quota → अगला model; key गलत या रद्द → रुक जाओ
-      const next=err.kind==='slow' || (err.kind==='http' && (err.status===404||err.status===429||err.status>=500||(err.status===400&&!/API key|API_KEY/i.test(err.body||''))));
+      const next=err.kind==='slow' || err.kind==='parse' || (err.kind==='http' && (err.status===404||err.status===429||err.status>=500||(err.status===400&&!/API key|API_KEY/i.test(err.body||''))));
       if(!next) throw err;
     }finally{ gemNow=''; }
   }
@@ -996,7 +1045,7 @@ async function gemAsk(parts,log){
 }
 async function gemListen(wav,mode){
   const b64=await blobToB64(wav);
-  const text=await gemAsk([{text:promptFor(mode)},{inline_data:{mime_type:'audio/wav',data:b64}}]);
+  const text=await gemAsk([{text:promptFor(mode)},{inline_data:{mime_type:'audio/wav',data:b64}}],null,t=>{ const j=parseJsonLoose(t); return !!(j&&Array.isArray(j.items)); });
   const j=parseJsonLoose(text);
   if(!j) throw {kind:'parse',body:text};
   const items=(Array.isArray(j.items)?j.items:[]).map(x=>({name:String(x.name||'').trim(),match:String(x.match||'').trim(),sell:num(x.sell),buy:num(x.buy),unit:normUnit(x.unit)})).filter(x=>x.name||x.match);
@@ -1053,7 +1102,7 @@ async function recordStart(){
   const owner=isOwner();
   // मालिक कई प्रोडक्ट बोलता है — बीच में रुक सकता है, इसलिए 2.5 सेकंड चुप रहने पर बंद (या बटन दबाकर)
   const st={stream,ctx,src,proc,mute,bufs:[],len:0,rate:ctx.sampleRate,spoke:false,peak:0,start:Date.now(),lastLoud:Date.now(),
-            silence:owner?2500:1500, max:owner?60000:15000, mode:owner?'set':'ask'};
+            silence:owner?1500:1200, max:owner?60000:15000, mode:owner?'set':'ask'};
   proc.onaudioprocess=ev=>{
     if(recState!==st) return;
     const c=new Float32Array(ev.inputBuffer.getChannelData(0));
@@ -1095,7 +1144,13 @@ function encodeWav(bufs,len,inRate,outRate,peak){
 }
 async function finishRec(st){
   if(!st.spoke || st.len<st.rate*0.3){ $('heard').textContent='कुछ सुनाई नहीं दिया — फिर दबाएं'; return; }
-  const wav=encodeWav(st.bufs,st.len,st.rate,16000,st.peak);
+  // आगे-पीछे की चुप्पी काटो (छोटी फ़ाइल = जल्दी जवाब)
+  const loud=st.bufs.map(b=>{ let s2=0; for(let i=0;i<b.length;i+=4) s2+=b[i]*b[i]; return Math.sqrt(s2/(b.length/4))>0.015; });
+  let a=loud.indexOf(true), z=loud.lastIndexOf(true);
+  let bufs=st.bufs;
+  if(a>=0){ a=Math.max(0,a-3); z=Math.min(st.bufs.length-1,z+4); bufs=st.bufs.slice(a,z+1); }
+  const len=bufs.reduce((n,b)=>n+b.length,0);
+  const wav=encodeWav(bufs,len,st.rate,16000,st.peak);
   await runAI(wav,st.mode);
 }
 const AI_DEADLINE=80000;
@@ -1468,6 +1523,7 @@ function settingsModal(){
    <div class="mBtns"><button class="btn gold" id="gSave">✔ Save + Test</button>${S.gKey?'<button class="btn ghost" id="gClear">key हटाएं</button>':''}</div>
    ${S.gKey?'<div class="mBtns"><button class="btn silver" id="gDiag">🔍 Gemini जाँच</button></div><div class="linkBox" id="gLog" style="display:none;font-size:11px;line-height:1.5"></div>':''}
    <div class="rOld" id="gMsg" style="margin-top:6px;min-height:18px">${S.gModel?'Model: '+esc(S.gModel)+' · इस फ़ोन से '+(S.gUses||0)+' बार':''}</div>
+   <div class="setRow"><div class="l">⚡ तेज़ जवाब (दो model एक साथ)<small>3 सेकंड में जवाब न आए तो flash-lite भी पूछे — बंद करें तो सिर्फ एक model</small></div><label class="switch"><input type="checkbox" id="sRace" ${S.gRace!==false?'checked':''}><span></span></label></div>
    ${o?`<div class="setRow"><div class="l">⏱ 2 सेकंड बाद अपने आप Save<small>लिस्ट दिखेगी; छूने पर रुकेगी। बंद करें तो हर बार ✔ दबाना होगा</small></div><label class="switch"><input type="checkbox" id="sAuto" ${S.auto2!==false?'checked':''}><span></span></label></div>`:''}
    <div class="setRow"><div class="l">Free voice की भाषा<small>सिर्फ तब, जब Gemini key न हो</small></div>
      <select id="sLang" class="btn ghost"><option value="hi-IN" ${S.lang!=='mr-IN'?'selected':''}>हिंदी</option><option value="mr-IN" ${S.lang==='mr-IN'?'selected':''}>मराठी</option></select></div>
@@ -1516,11 +1572,13 @@ function settingsModal(){
       for(const m of (S.gModels||[])){
         try{ await gemAskModel(m,[{text:'Reply with only this JSON: {"ok":true}'}],log); }catch(e){}
       }
+      log('समय (ms): '+JSON.stringify(S.gLat||{}));
       log('3) सबसे पहले यह model: '+S.gModel+' · तरीका: '+((S.gMode||'h')==='h'?'A':'B'));
     }catch(err){ log('✖ रुका: '+(err.kind==='http'?'HTTP '+err.status+' '+String(err.body||'').slice(0,160):err.kind+' '+(err.msg||''))); }
     finally{ clearTimeout(dl); aiCtl=null; log('— इस डिब्बे का screenshot भेजें'); }
   };
   const gc=$('gClear'); if(gc) gc.onclick=()=>{ S.gKey=''; S.gModel=null; S.gModels=null; save(); renderAll(); settingsModal(); toast('key हटा दी'); };
+  $('sRace').onchange=e=>{S.gRace=e.target.checked;save()};
   const sa=$('sAuto'); if(sa) sa.onchange=e=>{S.auto2=e.target.checked;save()};
   if(staff){
     $('stRef').onclick=()=>{ Sync.refresh(); toast('⟳ रेट मंगा रहा हूँ'); };
