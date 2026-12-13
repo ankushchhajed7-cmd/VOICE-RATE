@@ -3,7 +3,9 @@
 <head>
 <!--
   VOICE RATE — Ankush Kirana
-  Version: v2.2.0  (13 Dec 2026)
+  Version: v2.3.0  (13 Dec 2026)
+  v2.3.0 — 🖼 Poster अब हर आइटम का अलग (एक आइटम = एक सुनहरा poster), कुछ भी पहले से टिक नहीं; चार्ट वाला विकल्प भी बचा.
+           📝 स्टाफ ने जो पूछा और लिस्ट में नहीं था → मालिक के फ़ोन पर सूचना + "डालना बाकी" लिस्ट; रेट डालते ही हटता है.
   v2.2.0 — 🖼 आज का भाव poster (सुनहरा, WhatsApp पर), 🔔 दुकान वाले फ़ोन पर "भाव बदला" सूचना + आवाज़,
            ☁ रोज़ अपने आप Backup — मालिक का अलग गुप्त रास्ता (staff नहीं पढ़ सकता), Backup code से नए फ़ोन में वापस.
   v2.1.4 — दुकान के शोर के लिए: mic में शोर-रोक + पंखे/गाड़ी की धीमी गूँज काटने वाला filter, शोर के हिसाब से
@@ -379,7 +381,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
     </div>
   </header>
   <div class="infoBar">
-    <span class="verPill" id="verPill">v2.2.0</span>
+    <span class="verPill" id="verPill">v2.3.0</span>
     <span class="clock" id="clock">--</span>
     <span class="syncPill" id="syncPill">☁ Sync बंद</span>
   </div>
@@ -407,12 +409,13 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
 
   <div class="listHead">
     <h2 class="goldText">आज का भाव</h2>
+    <button class="sortBtn" id="missBtn" style="display:none;color:#ffb4b4;border-color:rgba(255,107,107,.6)">📝 डालना बाकी</button>
     <button class="sortBtn" id="posterBtn" style="display:none">🖼 Poster</button>
     <button class="sortBtn" id="sortBtn">क्रम: अ-ज्ञ ⇅</button>
   </div>
   <input class="search" id="search" type="search" placeholder="🔍  प्रोडक्ट खोजें…" autocomplete="off">
   <div class="list" id="list"></div>
-  <div class="ver" id="ver">VOICE RATE v2.2.0 · Ankush New Vision</div>
+  <div class="ver" id="ver">VOICE RATE v2.3.0 · Ankush New Vision</div>
 </div>
 
 <div class="bottomBar" id="bottomBar">
@@ -425,7 +428,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
 
 <script>
 'use strict';
-const APP_VERSION = 'v2.2.0';
+const APP_VERSION = 'v2.3.0';
 
 // ===================== CORE-START (parsing + matching, no DOM) =====================
 const HI_NUMS = ['एक','दो','तीन','चार','पांच','छह','सात','आठ','नौ','दस','ग्यारह','बारह','तेरह','चौदह','पंद्रह','सोलह','सत्रह','अठारह','उन्नीस','बीस',
@@ -669,7 +672,7 @@ function load(){
   return {products:[],settings:{lang:'hi-IN',speak:true,pin:null,mode:'owner',sort:'az',voiceRate:1}};
 }
 function save(){ try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){toast('⚠ Save नहीं हुआ')} }
-function commit(){ save(); Sync.dirty(); }          // product बदले → save + दुकान वाले फ़ोन पर भेजो
+function commit(){ save(); Sync.dirty(); try{ if(isOwner()&&typeof Missed!=='undefined') Missed.cleanup(); }catch(e){} }          // product बदले → save + दुकान वाले फ़ोन पर भेजो
 const S=DB.settings;
 // पुराने Sarvam settings हटाओ (v2.0.0 में Sarvam नहीं)
 ['sarvamOn','sarvamKey','sarvamOwnerOnly','sarvamMode','sarvamProxy','sarvamSec'].forEach(k=>delete S[k]);
@@ -758,7 +761,7 @@ function renderList(){
     P=rankProducts(q,P,true).filter(x=>x.score>=.5 || has(x.p.name) || (x.p.aliases||[]).some(has)).map(x=>x.p);
   } else if(S.sort==='recent') P.sort((a,b)=>(b.updated||0)-(a.updated||0));
   else P.sort((a,b)=>a.name.localeCompare(b.name,'hi'));
-  { const pb=$('posterBtn'); if(pb){ pb.style.display=isOwner()?'':'none'; pb.onclick=posterModal; } }
+  { const pb=$('posterBtn'); if(pb){ pb.style.display=isOwner()?'':'none'; pb.onclick=posterModal; } const mb=$('missBtn'); if(mb){ mb.onclick=missedModal; Missed.renderBtn(); } }
   $('sortBtn').textContent=S.sort==='recent'?'क्रम: नया पहले ⇅':'क्रम: अ-ज्ञ ⇅';
   if(!DB.products.length){
     $('list').innerHTML='<div class="empty">अभी कोई प्रोडक्ट नहीं है।<br>'+(isOwner()?'🎙 माइक दबाकर बोलें: <b class="goldText">"साखर 44, शेंगदाणा 140"</b>':(isStaff()?'मालिक के फ़ोन से रेट आते ही यहाँ दिखेंगे।':'मालिक से रेट डलवाएं।'))+'</div>';
@@ -867,9 +870,10 @@ function doQuery(r){
   } else {
     const sug=ranked.slice(0,4).filter(x=>x.score>=.35);
     showResult(`<span class="rTag miss">लिस्ट में नहीं</span><div class="rName">"${esc(r.name)}"</div>
-      <div class="rOld">यह प्रोडक्ट लिस्ट में नहीं मिला${sug.length?' · क्या यह था?':''}</div>
+      <div class="rOld">${isStaff()?'📝 मालिक को बता दिया — वे रेट डालेंगे':'यह प्रोडक्ट लिस्ट में नहीं मिला'}${sug.length?' · क्या यह था?':''}</div>
       ${sug.length?'<div class="alts">'+sug.map(x=>`<button data-say="${x.p.id}">${esc(x.p.name)}</button>`).join('')+'</div>':''}`);
-    speak(r.name+' लिस्ट में नहीं है');
+    if(isStaff()) Missed.report(r.name);
+    speak(r.name+' लिस्ट में नहीं है'+(isStaff()?', मालिक को बता दिया':''));
   }
 }
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -1324,11 +1328,16 @@ function handleAI(r,mode){
 }
 function showRates(items){
   const out=items.map(it=>({it,p:resolveProduct(it,true)}));
+  if(out.length===1 && !out[0].p){ const n=out[0].it.name||out[0].it.match; if(isStaff()) Missed.report(n);
+    showResult(`<span class="rTag miss">लिस्ट में नहीं</span><div class="rName">"${esc(n)}"</div><div class="rOld">${isStaff()?'📝 मालिक को बता दिया — वे रेट डालेंगे':'यह प्रोडक्ट लिस्ट में नहीं मिला'}</div>`);
+    speak(n+' लिस्ट में नहीं है'+(isStaff()?', मालिक को बता दिया':'')); return; }
   if(out.length===1 && out[0].p){ const p=out[0].p; showResult(cardFor(p,'आज का भाव','ask',`<div class="rOld">अपडेट: ${esc(ago(p.updated))}</div><div class="rBtns"><button class="btn ghost" data-say="${p.id}">🔊 फिर से सुनें</button></div>`)); sayRate(p); return; }
   showResult(`<span class="rTag ask">आज का भाव</span><div class="qList">${out.map(x=>x.p
     ?`<div class="qItem" data-say="${x.p.id}"><div class="n">${esc(x.p.name)}</div><div class="r goldText">₹${fmtRate(x.p.rate)}<small style="font-size:12px;color:var(--silver3)">${x.p.unit?' /'+esc(x.p.unit):''}</small></div></div>`
     :`<div class="qItem miss"><div class="n">${esc(x.it.name||x.it.match)}</div><div class="r">लिस्ट में नहीं</div></div>`).join('')}</div>`);
-  speak(out.map(x=>x.p?rateLine(x.p):(x.it.name||x.it.match)+' लिस्ट में नहीं').join('। '));
+  const miss=out.filter(x=>!x.p).map(x=>x.it.name||x.it.match);
+  if(miss.length&&isStaff()) miss.forEach(n=>Missed.report(n));
+  speak(out.map(x=>x.p?rateLine(x.p):(x.it.name||x.it.match)+' लिस्ट में नहीं'+(isStaff()?', मालिक को बता दिया':'')).join('। '));
 }
 
 // ---------------- ✔ जाँच वाली लिस्ट ----------------
@@ -1652,9 +1661,9 @@ function closeModal(){$('modalBg').classList.remove('show')}
 $('modalBg').addEventListener('click',e=>{if(e.target.id==='modalBg'&&!$('modal').dataset.lock) closeModal()});
 function unitSelect(v){return `<select id="fUnit">${UNITS.map(u=>`<option value="${u}" ${u===(v||'')?'selected':''}>${u||'— (बिना यूनिट)'}</option>`).join('')}</select>`}
 
-function editModal(p){
+function editModal(p,preName){
   const isNewP=!p;
-  p=p||{name:'',rate:'',unit:'',aliases:[]};
+  p=p||{name:preName||'',rate:'',unit:'',aliases:[]};
   const others=DB.products.filter(x=>x.id!==p.id).sort((a,b)=>a.name.localeCompare(b.name,'hi'));
   openModal(`<h3 class="goldText">${isNewP?'नया प्रोडक्ट':'प्रोडक्ट बदलें'}</h3>
    <div class="field"><label>प्रोडक्ट का नाम</label><input id="fName" value="${esc(p.name)}" placeholder="जैसे: साखर"></div>
@@ -1846,23 +1855,29 @@ function posterModal(){
   if(!P.length) return toast('पहले कुछ प्रोडक्ट डालें');
   const today=todayKey(Date.now());
   const changed=new Set(P.filter(p=>p.updated&&todayKey(p.updated)===today).map(p=>p.id));
-  const sel=new Set(changed.size?changed:P.map(p=>p.id));
+  const sel=new Set();   // कुछ भी पहले से टिक नहीं
   const draw=()=>{
     openModal(`<h3 class="goldText">🖼 आज का भाव — Poster</h3>
-      <div class="heardBox" style="font-style:normal">कौन से प्रोडक्ट poster पर हों? (सिर्फ बिक्री रेट छपेगा, खरीद रेट कभी नहीं)</div>
+      <div class="heardBox" style="font-style:normal">आइटम चुनें — हर आइटम का अपना अलग poster बनेगा (सिर्फ बिक्री रेट, खरीद रेट कभी नहीं)</div>
       <div class="mBtns" style="margin-top:0"><button class="btn ghost" id="pAll">सब (${P.length})</button><button class="btn ghost" id="pToday">आज बदले (${changed.size})</button><button class="btn ghost" id="pNone">कोई नहीं</button></div>
       <div id="pList" style="max-height:38vh;overflow:auto">${P.map(p=>`<label class="setRow" style="cursor:pointer"><div class="l">${esc(p.name)}<small>₹${fmtRate(p.rate)}${p.unit?' / '+esc(p.unit):''}${changed.has(p.id)?' · आज बदला':''}</small></div><input type="checkbox" data-pid="${p.id}" ${sel.has(p.id)?'checked':''} style="width:22px;height:22px"></label>`).join('')}</div>
-      <div class="mBtns"><button class="btn gold" id="pMake">🖼 Poster बनाएँ (<span id="pN">${sel.size}</span>)</button><button class="btn ghost" id="pClose">✕</button></div>`);
+      <div class="mBtns"><button class="btn gold" id="pMake">🖼 हर आइटम का अलग Poster (<span id="pN">${sel.size}</span>)</button></div>
+      <div class="mBtns"><button class="btn ghost" id="pChart">📋 सब एक चार्ट में</button><button class="btn ghost" id="pClose">✕</button></div>`);
     $('pClose').onclick=closeModal;
     $('pList').onchange=e=>{ const c=e.target.closest('[data-pid]'); if(!c) return; c.checked?sel.add(c.dataset.pid):sel.delete(c.dataset.pid); $('pN').textContent=sel.size; };
     $('pAll').onclick=()=>{ sel.clear(); P.forEach(p=>sel.add(p.id)); draw(); };
     $('pToday').onclick=()=>{ sel.clear(); changed.forEach(id=>sel.add(id)); draw(); };
     $('pNone').onclick=()=>{ sel.clear(); draw(); };
     $('pMake').onclick=async()=>{
-      const list=P.filter(p=>sel.has(p.id)); if(!list.length) return toast('कम से कम 1 प्रोडक्ट चुनें');
-      $('pMake').disabled=true; $('pMake').textContent='बन रहा है…';
-      try{ const blob=await makePoster(list); posterShare(blob,list); }
+      const list=P.filter(p=>sel.has(p.id)); if(!list.length) return toast('कम से कम 1 आइटम चुनें');
+      if(list.length>10) return toast('एक बार में 10 तक आइटम चुनें');
+      $('pMake').disabled=true; $('pMake').textContent='बन रहे हैं…';
+      try{ const blobs=[]; for(const p of list) blobs.push(await makeSinglePoster(p)); singleShare(blobs,list); }
       catch(e){ toast('Poster नहीं बना: '+(e&&e.message||e)); $('pMake').disabled=false; }
+    };
+    $('pChart').onclick=async()=>{
+      const list=P.filter(p=>sel.has(p.id)); if(!list.length) return toast('कम से कम 1 आइटम चुनें');
+      try{ const blob=await makePoster(list); posterShare(blob,list); }catch(e){ toast('Poster नहीं बना: '+(e&&e.message||e)); }
     };
   };
   draw();
@@ -1902,6 +1917,55 @@ async function makePoster(list){
   g.textAlign='center'; g.fillStyle='#d7dade'; g.font=`500 28px ${SANS}`; g.fillText('भाव बदल सकते हैं · दुकान पर पूछें',W/2,fy+45);
   g.fillStyle=silver(300,W-300); g.font=`700 24px ${BRAND}`; g.fillText('ANKUSH NEW VISION',W/2,fy+88);
   return await new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error('image')),'image/png'));
+}
+// एक आइटम = एक poster (1080×1080)
+async function makeSinglePoster(p){
+  try{ if(document.fonts&&document.fonts.ready) await document.fonts.ready; }catch(e){}
+  const W=1080,H=1080; const c=document.createElement('canvas'); c.width=W; c.height=H; const g=c.getContext('2d');
+  const SANS="'Noto Sans Devanagari',system-ui,sans-serif", SERIF="'Playfair Display',Georgia,serif", BRAND="'Cinzel',Georgia,serif";
+  const gold=(x0,x1)=>{ const q=g.createLinearGradient(x0,0,x1,0); q.addColorStop(0,'#7a5c14'); q.addColorStop(.25,'#e6c35c'); q.addColorStop(.5,'#fff3b8'); q.addColorStop(.75,'#e6c35c'); q.addColorStop(1,'#7a5c14'); return q; };
+  const silver=(x0,x1)=>{ const q=g.createLinearGradient(x0,0,x1,0); q.addColorStop(0,'#6f7378'); q.addColorStop(.5,'#f4f6f8'); q.addColorStop(1,'#6f7378'); return q; };
+  let bg=g.createLinearGradient(0,0,0,H); bg.addColorStop(0,'#17171a'); bg.addColorStop(.5,'#050506'); bg.addColorStop(1,'#141416'); g.fillStyle=bg; g.fillRect(0,0,W,H);
+  g.lineWidth=12; g.strokeStyle=gold(0,W); g.strokeRect(22,22,W-44,H-44);
+  g.lineWidth=3; g.strokeStyle=silver(0,W); g.strokeRect(46,46,W-92,H-92);
+  g.textAlign='center'; g.textBaseline='middle';
+  g.fillStyle=silver(250,W-250); g.font=`700 42px ${BRAND}`; g.fillText('ANKUSH KIRANA',W/2,130);
+  g.fillStyle='#d7dade'; g.font=`500 32px ${SANS}`; g.fillText('आज का भाव',W/2,190);
+  g.fillStyle=gold(150,W-150); g.fillRect(170,230,W-340,3);
+  // नाम — बड़ा, ज़रूरत हो तो दो लाइन
+  g.fillStyle='#f6f2e8'; let fs=96; g.font=`800 ${fs}px ${SANS}`;
+  const words=String(p.name).split(/\s+/); let lines=[p.name];
+  if(g.measureText(p.name).width>W-180&&words.length>1){ let best=null; for(let i=1;i<words.length;i++){ const a=words.slice(0,i).join(' '), b=words.slice(i).join(' '); const m=Math.max(g.measureText(a).width,g.measureText(b).width); if(!best||m<best.m) best={a,b,m}; } lines=[best.a,best.b]; }
+  while(lines.some(l=>g.measureText(l).width>W-180)&&fs>48){ fs-=6; g.font=`800 ${fs}px ${SANS}`; }
+  const ny=lines.length>1?390:430; lines.forEach((l,i)=>g.fillText(l,W/2,ny+i*(fs+18)));
+  // रेट — सबसे बड़ा
+  g.fillStyle=gold(200,W-200); g.font=`900 210px ${SERIF}`; g.fillText('₹'+fmtRate(p.rate),W/2,690);
+  if(p.unit){ g.fillStyle='#c9cdd2'; g.font=`600 48px ${SANS}`; g.fillText('प्रति '+p.unit,W/2,820); }
+  g.fillStyle=gold(170,W-170); g.fillRect(170,880,W-340,3);
+  g.fillStyle='#d7dade'; g.font=`500 32px ${SANS}`;
+  g.fillText(new Date().toLocaleDateString('hi-IN',{day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Kolkata'}),W/2,930);
+  g.fillStyle=silver(330,W-330); g.font=`700 26px ${BRAND}`; g.fillText('ANKUSH NEW VISION',W/2,985);
+  return await new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error('image')),'image/png'));
+}
+function singleShare(blobs,list){
+  const files=blobs.map((b,i)=>{ try{ return new File([b],'bhav-'+String(list[i].name).replace(/[^\p{L}\p{N}]+/gu,'-')+'.png',{type:'image/png'}); }catch(e){ return null; } });
+  const urls=blobs.map(b=>URL.createObjectURL(b));
+  const okAll=files.every(Boolean)&&navigator.canShare&&navigator.canShare({files});
+  const okOne=files[0]&&navigator.canShare&&navigator.canShare({files:[files[0]]});
+  openModal(`<h3 class="goldText">🖼 ${list.length} Poster तैयार</h3>
+    ${okAll&&list.length>1?'<div class="mBtns"><button class="btn gold" id="ssAll">📤 सब एक साथ WhatsApp पर</button></div>':''}
+    <div id="ssList">${list.map((p,i)=>`<div class="cRow frame silver"><img src="${urls[i]}" alt="" style="width:100%;border-radius:10px">
+      <div class="mBtns">${okOne?`<button class="btn gold" data-ssh="${i}">📤 WhatsApp पर भेजें</button>`:''}<button class="btn ${okOne?'silver':'gold'}" data-sdl="${i}">⬇ Photo save</button></div></div>`).join('')}</div>
+    ${okOne?'':'<div class="rOld">इस फ़ोन/app से photo सीधे नहीं जाती — Photo save करें, फिर WhatsApp में gallery से भेजें।</div>'}
+    <div class="mBtns"><button class="btn ghost" id="ssClose">✕ बंद करें</button></div>`);
+  const sh=async fs=>{ try{ await navigator.share({files:fs}); }catch(e){ if(e&&e.name!=='AbortError') toast('Share नहीं हुआ — Photo save करें'); } };
+  if($('ssAll')) $('ssAll').onclick=()=>sh(files);
+  $('ssList').onclick=e=>{
+    const a=e.target.closest('[data-ssh]'), d=e.target.closest('[data-sdl]');
+    if(a) sh([files[+a.dataset.ssh]]);
+    if(d){ const i=+d.dataset.sdl; const el=document.createElement('a'); el.href=urls[i]; el.download=files[i]?files[i].name:'bhav.png'; document.body.appendChild(el); el.click(); el.remove(); toast('⬇ Photo save हो रही है'); }
+  };
+  $('ssClose').onclick=()=>{ closeModal(); setTimeout(()=>urls.forEach(u=>URL.revokeObjectURL(u)),5000); };
 }
 function posterText(list){
   return '*आज का भाव — Ankush Kirana*\n'+new Date().toLocaleDateString('hi-IN',{day:'numeric',month:'long',timeZone:'Asia/Kolkata'})+'\n\n'+list.map(p=>p.name+' — ₹'+fmtRate(p.rate)+(p.unit?' / '+p.unit:'')).join('\n');
@@ -1966,6 +2030,78 @@ const Backup={
   }
 };
 setTimeout(()=>Backup.auto(),4000); setInterval(()=>Backup.auto(),3600e3);
+
+// ---------------- 📝 स्टाफ ने पूछा, लिस्ट में नहीं → मालिक को "डालना बाकी" ----------------
+const Missed={
+  list:{}, es:null, poll:null,
+  url(k){ return String(S.dbUrl).replace(/\/+$/,'')+'/vr/'+encodeURIComponent(S.shop+'q')+(k?'/'+encodeURIComponent(k):'')+'.json'; },
+  on(){ return !!(S.dbUrl&&S.shop); },
+  key(n){ const s=rawKey(n); let h=5381; for(const ch of s) h=((h*33)^ch.codePointAt(0))>>>0; return 'k'+h.toString(36); },
+  async report(name){                      // दुकान वाले फ़ोन से
+    name=String(name||'').trim(); if(!name) return false;
+    if(!this.on()||!isStaff()) return false;
+    const k=this.key(name);
+    try{
+      let cur=null; try{ const r=await fetch(this.url(k)+'?t='+Date.now(),{cache:'no-store'}); if(r.ok) cur=await r.json(); }catch(e){}
+      const body={n:name,c:((cur&&cur.c)||0)+1,t:Date.now(),f:(cur&&cur.f)||Date.now()};
+      const r=await fetch(this.url(k),{method:'PUT',body:JSON.stringify(body)}); return r.ok;
+    }catch(e){ return false; }
+  },
+  count(){ return Object.keys(this.list).length; },
+  apply(d,quiet){                          // मालिक के फ़ोन पर
+    const old=this.list; const now=d&&typeof d==='object'?d:{};
+    const fresh=[];
+    Object.keys(now).forEach(k=>{ const x=now[k]; if(!x||!x.n) return; const o=old[k]; if(!o||(x.c||1)>(o.c||1)) fresh.push(x); });
+    this.list=Object.fromEntries(Object.entries(now).filter(([k,x])=>x&&x.n));
+    S.missed=this.list; save(); this.renderBtn();
+    this.cleanup();
+    if(!quiet&&fresh.length) this.notify(fresh.filter(x=>!this.known(x.n)));
+  },
+  known(n){ return !!resolveProduct({name:n,match:''},true); },
+  notify(fr){
+    if(!fr.length) return;
+    const el=$('rateAlert'); if(el){
+      el.innerHTML='<div class="raT">📝 स्टाफ ने पूछा — लिस्ट में नहीं</div>'+fr.slice(0,3).map(x=>`<div class="raL"><b>${esc(x.n)}</b> — इसका रेट डालना है${(x.c||1)>1?' ('+x.c+' बार पूछा)':''}</div>`).join('')+'<div class="raL" style="color:var(--gold1)">दबाएँ → रेट डालें</div>';
+      el.classList.add('show'); clearTimeout(alertT); alertT=setTimeout(()=>el.classList.remove('show'),15000);
+      el.onclick=()=>{ el.classList.remove('show'); missedModal(); };
+    }
+    if(IN_APK){ try{ window.ANVAlert.notify('रेट डालना है', fr.map(x=>x.n).join(', ')+' — स्टाफ ने पूछा'); window.ANVAlert.vibrate('300,150,300'); }catch(e){} }
+    else{ try{ navigator.vibrate&&navigator.vibrate([300,150,300]); }catch(e){}
+      try{ if(window.Notification&&Notification.permission==='granted') new Notification('रेट डालना है',{body:fr.map(x=>x.n).join(', ')+' — स्टाफ ने पूछा',icon:'icon-192.png'}); }catch(e){} }
+  },
+  async remove(k){ delete this.list[k]; S.missed=this.list; save(); this.renderBtn(); if(!this.on()) return; try{ await fetch(this.url(k),{method:'DELETE'}); }catch(e){} },
+  cleanup(){ Object.entries(this.list).forEach(([k,x])=>{ if(this.known(x.n)) this.remove(k); }); },
+  renderBtn(){ const b=$('missBtn'); if(!b) return; const n=this.count(); b.style.display=(isOwner()&&n)?'':'none'; b.textContent='📝 डालना बाकी ('+n+')'; },
+  async pull(){ try{ const r=await fetch(this.url()+'?t='+Date.now(),{cache:'no-store'}); if(r.ok) this.apply(await r.json()); }catch(e){} },
+  start(){
+    this.list=S.missed||{}; this.renderBtn();
+    if(!this.on()||!isOwner()) return;
+    if(window.EventSource){
+      try{ if(this.es) this.es.close(); }catch(e){}
+      const es=new EventSource(this.url()); this.es=es; let first=true;
+      es.addEventListener('put',e=>{ try{ const m=JSON.parse(e.data); if(m.path==='/'){ this.apply(m.data,false); first=false; } else this.pull(); }catch(err){ this.pull(); } });
+      es.addEventListener('patch',()=>this.pull());
+      es.onerror=()=>{};
+    }
+    clearInterval(this.poll); this.poll=setInterval(()=>this.pull(),120000);
+  }
+};
+function missedModal(){
+  const L=Object.entries(Missed.list).sort((a,b)=>(b[1].t||0)-(a[1].t||0));
+  openModal(`<h3 class="goldText">📝 डालना बाकी</h3>
+    <div class="heardBox" style="font-style:normal">दुकान पर ये पूछे गए, पर आपकी लिस्ट में नहीं थे। रेट डालते ही यहाँ से हट जाएँगे।</div>
+    <div id="mList">${L.length?L.map(([k,x])=>`<div class="cRow frame silver" style="display:flex;align-items:center;gap:8px">
+      <div style="flex:1"><b>${esc(x.n)}</b><div class="rOld">${(x.c||1)} बार पूछा · आखिरी ${esc(ago(x.t))}</div></div>
+      <button class="btn gold" data-madd="${k}" style="flex:0 0 auto;padding:8px 12px">✎ रेट</button>
+      <button class="btn ghost" data-mdel="${k}" style="flex:0 0 auto;padding:8px 10px">✕</button></div>`).join(''):'<div class="empty">कुछ बाकी नहीं 👍</div>'}</div>
+    <div class="mBtns"><button class="btn ghost" id="mClose">बंद करें</button></div>`);
+  $('mClose').onclick=closeModal;
+  $('mList').onclick=e=>{
+    const a=e.target.closest('[data-madd]'), d=e.target.closest('[data-mdel]');
+    if(a){ const x=Missed.list[a.dataset.madd]; if(x) editModal(null,x.n); }
+    else if(d){ Missed.remove(d.dataset.mdel).then(()=>missedModal()); }
+  };
+}
 
 function settingsModal(){
   const o=isOwner(), staff=isStaff();
@@ -2186,13 +2322,14 @@ $('result').onclick=e=>{
   renderAll();
   Sync.start();
   fixMigrate(); fixClean();
+  setTimeout(()=>Missed.start(),300);
   VX.load();
   setTimeout(()=>{ trFixOld().catch(()=>{}); },1500);
   if(!S.pin && !isStaff()) setTimeout(setupPin,1300);
   setTimeout(()=>{ const sp=$('splash'); sp.classList.add('hide'); setTimeout(()=>sp.remove(),600); },900);
 })();
 if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
-window.__VR={posterModal,makePoster,posterText,Backup,showRateAlert,rateChanges,setSpeakHook:f=>{window.__speakHook=f},VX,vxSentences,gemListen,runAI,DB,handleSpeech,handleAI,renderAll,Sync,resolveProduct,scoreModel,parseJsonLoose,openConfirm};
+window.__VR={makeSinglePoster,Missed,missedModal,showRates,posterModal,makePoster,posterText,Backup,showRateAlert,rateChanges,setSpeakHook:f=>{window.__speakHook=f},VX,vxSentences,gemListen,runAI,DB,handleSpeech,handleAI,renderAll,Sync,resolveProduct,scoreModel,parseJsonLoose,openConfirm};
 })(); }
 </script>
 </body>
