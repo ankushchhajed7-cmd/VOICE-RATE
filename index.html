@@ -3,7 +3,9 @@
 <head>
 <!--
   VOICE RATE — Ankush Kirana
-  Version: v2.0.10  (13 Dec 2026)
+  Version: v2.0.11  (13 Dec 2026)
+  v2.0.11 — 🧠 याद भी साइज़ जाँचेगी: "मुरली तेल 5 लीटर" कभी "15 किलो" पर नहीं; पुरानी गलत यादें खुलते ही हटती हैं;
+           ✎ में "याद किए नाम" दिखते हैं और ✕ से हटा सकते हैं.
   v2.0.10 — ग्राम/किलो/ml के हर साइज़ की जाँच; "पाव किलो", "अर्धा किलो", "दीड किलो", "1/2 किलो" भी साइज़ माने जाते हैं.
   v2.0.9 — जो बोला वही: AI ने नाम से साइज़ छोड़ दिया हो तो सुने हुए वाक्य से वापस जोड़ो ("मुरली तेल" + "5 लीटर");
            ✔ लिस्ट में हर लाइन पर "आपने बोला: …" दिखता है.
@@ -356,7 +358,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
     </div>
   </header>
   <div class="infoBar">
-    <span class="verPill" id="verPill">v2.0.10</span>
+    <span class="verPill" id="verPill">v2.0.11</span>
     <span class="clock" id="clock">--</span>
     <span class="syncPill" id="syncPill">☁ Sync बंद</span>
   </div>
@@ -388,7 +390,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
   </div>
   <input class="search" id="search" type="search" placeholder="🔍  प्रोडक्ट खोजें…" autocomplete="off">
   <div class="list" id="list"></div>
-  <div class="ver" id="ver">VOICE RATE v2.0.10 · Ankush New Vision</div>
+  <div class="ver" id="ver">VOICE RATE v2.0.11 · Ankush New Vision</div>
 </div>
 
 <div class="bottomBar" id="bottomBar">
@@ -400,7 +402,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
 
 <script>
 'use strict';
-const APP_VERSION = 'v2.0.10';
+const APP_VERSION = 'v2.0.11';
 
 // ===================== CORE-START (parsing + matching, no DOM) =====================
 const HI_NUMS = ['एक','दो','तीन','चार','पांच','छह','सात','आठ','नौ','दस','ग्यारह','बारह','तेरह','चौदह','पंद्रह','सोलह','सत्रह','अठारह','उन्नीस','बीस',
@@ -778,6 +780,7 @@ function addAlias(p,heard){
 // गलत सुना हुआ पूरा नाम → यह प्रोडक्ट (सिर्फ हूबहू मिलान; किसी असली प्रोडक्ट के नाम/दूसरे नाम से टकराए तो नहीं)
 function addFix(p,heard){
   const h=rawKey(heard); if(!h||rawKey(p.name)===h) return false;
+  if(typeof sizeOk==='function' && !sizeOk(heard,p)) return false;   // अलग साइज़ वाली याद कभी नहीं
   if(DB.products.some(x=>x!==p&&(rawKey(x.name)===h||(x.aliases||[]).some(a=>rawKey(a)===h)))) return false;
   DB.products.forEach(x=>{ if(x!==p&&x.fix) x.fix=x.fix.filter(f=>rawKey(f)!==h); });
   p.fix=p.fix||[]; if(!p.fix.some(f=>rawKey(f)===h)) p.fix.push(String(heard).trim());
@@ -1121,7 +1124,7 @@ function resolveProduct(it,ask){
   const ok=x=>x&&sizeOk(H,x)?x:null;
   let p=null;
   if(it.name) p=byName(it.name);                       // जो सुना वह किसी प्रोडक्ट का असली नाम है → वही
-  if(!p && it.name){ p=byFix(it.name); if(p) it.fixed=it.name; }   // याद किया सुधार (हूबहू)
+  if(!p && it.name){ p=ok(byFix(it.name)); if(p) it.fixed=it.name; }   // याद किया सुधार (हूबहू) — साइज़ अलग हो तो नहीं
   if(!p && it.match) p=ok(byName(it.match));          // AI का मिलान — साइज़ अलग हो तो नहीं
   if(!p && H && sizeOf(H)){                            // वही नाम + वही साइज़, लिखावट अलग (kg/किलो, ml/मिली/एमएल, 250 ग्राम/पाव किलो)
     const b=baseName(H), hz=sizeOf(H);
@@ -1400,6 +1403,12 @@ function trFinish(inp){
 }
 // पुराने नाम जिनमें English है (जैसे "ओम mirchi") — एक बार मराठी में, पुराना नाम दूसरे नाम में
 // v2.0.7: पुराने "दूसरे नाम" (ज़्यादातर गलत सुने नाम) अब सिर्फ हूबहू मिलान में — ताकि "मुरली" कभी "ओम मुरलीची" वाले प्रोडक्ट से न जुड़े
+function fixClean(){
+  if(!isOwner()) return; let n=0;
+  DB.products.forEach(p=>{ if(!p.fix||!p.fix.length) return; const keep=p.fix.filter(f=>sizeOk(f,p)&&!DB.products.some(x=>x!==p&&rawKey(x.name)===rawKey(f))); n+=p.fix.length-keep.length; p.fix=keep; });
+  if(n){ commit(); }
+  return n;
+}
 function fixMigrate(){
   if(!isOwner()||S.fixMig) return;
   let n=0;
@@ -1581,12 +1590,16 @@ function editModal(p){
    <div class="field"><label>खरीद रेट (₹) — सिर्फ आपको दिखेगा</label><input id="fBuy" type="number" inputmode="decimal" step="0.01" value="${p.buy??''}" placeholder="—"></div>
    <div class="field"><label>यूनिट</label>${unitSelect(p.unit)}</div>
    <div class="field"><label>दूसरे नाम (comma से) — जैसे: शक्कर, sugar</label><input id="fAlias" value="${esc((p.aliases||[]).join(', '))}"></div>
+   ${(p.fix&&p.fix.length)?`<div class="field"><label>🧠 याद किए गलत सुने नाम — हूबहू यही सुनाई दे तो यह प्रोडक्ट (✕ से हटाएं)</label><div id="fFix" class="trBar">${p.fix.map((f,i)=>`<button type="button" class="trChip en" data-fx="${i}">${esc(f)} ✕</button>`).join('')}</div></div>`:''}
    <div class="mBtns"><button class="btn gold" id="fSave">✔ Save</button><button class="btn ghost" id="fCancel">Cancel</button></div>
    ${!isNewP?`<div class="mBtns" style="margin-top:14px">
      ${others.length?`<select id="fMergeTo" class="btn ghost" style="flex:2"><option value="">↪ किसमें मिलाएं (merge)…</option>${others.map(o=>`<option value="${o.id}">${esc(o.name)} — ₹${fmtRate(o.rate)}</option>`).join('')}</select><button class="btn silver" id="fMerge">Merge</button>`:''}
    </div><div class="mBtns"><button class="btn danger" id="fDel">🗑 डिलीट</button></div>`:''}`);
   $('fCancel').onclick=closeModal;
   attachTr($('fName')); attachTr($('fAlias'));
+  const fxBox=$('fFix');
+  if(fxBox) fxBox.onclick=e=>{ const b=e.target.closest('[data-fx]'); if(!b) return; const real=findById(p.id); if(!real||!real.fix) return;
+    const f=real.fix[+b.dataset.fx]; real.fix=real.fix.filter(x=>x!==f); p.fix=real.fix; commit(); b.remove(); toast('🧠 "'+f+'" हटाया'); };
   $('fSave').onclick=()=>{
     trFinish($('fName')); trFinish($('fAlias'));
     const name=$('fName').value.trim(), rate=num($('fRate').value), buy=num($('fBuy').value), unit=$('fUnit').value;
@@ -1874,7 +1887,7 @@ $('result').onclick=e=>{
   if(isStaff()) S.mode='helper';
   renderAll();
   Sync.start();
-  fixMigrate();
+  fixMigrate(); fixClean();
   setTimeout(()=>{ trFixOld().catch(()=>{}); },1500);
   if(!S.pin && !isStaff()) setTimeout(setupPin,1300);
   setTimeout(()=>{ const sp=$('splash'); sp.classList.add('hide'); setTimeout(()=>sp.remove(),600); },900);
