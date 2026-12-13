@@ -3,7 +3,9 @@
 <head>
 <!--
   VOICE RATE — Ankush Kirana
-  Version: v2.1.3  (13 Dec 2026)
+  Version: v2.1.4  (13 Dec 2026)
+  v2.1.4 — दुकान के शोर के लिए: mic में शोर-रोक + पंखे/गाड़ी की धीमी गूँज काटने वाला filter, शोर के हिसाब से
+           अपने आप बदलने वाली 'बोलना रुका' पहचान, Gemini को 'पीछे की आवाज़ें छोड़ो', और आवाज़ सिखाने में 'दुकान (शोर)' वाला दूसरा set.
   v2.1.3 — Save के बाद की आवाज़: खरीद रेट डाला तो "खरीदी 90 रुपये", बिक्री डाली तो बिक्री, दोनों तो दोनों बोलेगा.
   v2.1.2 — खरीद रेट हरे रंग में, मोटा और हल्का टिमटिमाता (सिर्फ मालिक के फ़ोन पर); बिक्री रेट सुनहरा ही.
   v2.1.1 — सिर्फ खरीद रेट बोलें ("गाय छाप खरीदी 418") तो सिर्फ खरीद रेट बदलेगा, बिक्री रेट वैसा ही रहेगा.
@@ -370,7 +372,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
     </div>
   </header>
   <div class="infoBar">
-    <span class="verPill" id="verPill">v2.1.3</span>
+    <span class="verPill" id="verPill">v2.1.4</span>
     <span class="clock" id="clock">--</span>
     <span class="syncPill" id="syncPill">☁ Sync बंद</span>
   </div>
@@ -402,7 +404,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
   </div>
   <input class="search" id="search" type="search" placeholder="🔍  प्रोडक्ट खोजें…" autocomplete="off">
   <div class="list" id="list"></div>
-  <div class="ver" id="ver">VOICE RATE v2.1.3 · Ankush New Vision</div>
+  <div class="ver" id="ver">VOICE RATE v2.1.4 · Ankush New Vision</div>
 </div>
 
 <div class="bottomBar" id="bottomBar">
@@ -414,7 +416,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
 
 <script>
 'use strict';
-const APP_VERSION = 'v2.1.3';
+const APP_VERSION = 'v2.1.4';
 
 // ===================== CORE-START (parsing + matching, no DOM) =====================
 const HI_NUMS = ['एक','दो','तीन','चार','पांच','छह','सात','आठ','नौ','दस','ग्यारह','बारह','तेरह','चौदह','पंद्रह','सोलह','सत्रह','अठारह','उन्नीस','बीस',
@@ -955,6 +957,7 @@ const NUM_HELP='Numbers: convert spoken number words to exact digits. Examples: 
 function promptFor(mode){
   if(mode==='set') return `Audio: the owner of a kirana (grocery) shop in Maharashtra, India, speaking Hindi, Marathi or a mix of both (brand names may be in English). He is saying product names with their rates in rupees, often several products in one go.
 Extract EVERY product he says, in the order spoken.
+The recording may be made inside a busy, noisy shop: customers, staff, TV, traffic or other people may be talking in the background. Use ONLY the main speaker (the loudest, closest voice saying product + size + rate). Ignore background voices, chatter, prices said by others and any words that are not part of his product list. If a word is unclear because of noise, prefer a name from KNOWN PRODUCTS that fits; never invent.
 For each product:
 - name: the product name in Devanagari, written the way a shop writes it, keeping brand and pack-size words (e.g. "फॉर्च्यून तेल", "पारले जी 100 ग्राम"). Write what he said; do not translate it.
 - match: if it is the same item as one in KNOWN PRODUCTS below (even if said in another language or spelling, e.g. साखर = शक्कर = sugar, शेंगदाणा = मूंगफली, तांदूळ = चावल), copy that known name exactly as written in the list; otherwise "".
@@ -972,6 +975,7 @@ KNOWN PRODUCTS:
 ${knownList()}`;
   return `Audio: someone at a kirana (grocery) shop in Maharashtra, India, speaking Hindi, Marathi or a mix, asking the rate (भाव / रेट / किती / कितना) of one or more products.
 List every product asked about.
+The shop may be noisy with other voices in the background: use only the main, closest speaker and ignore background talk.
 For each: name = the product name in Devanagari as said; match = the same item from KNOWN PRODUCTS (even if said in another language or spelling, e.g. साखर = शक्कर = sugar), copied exactly, or "" if none fits.
 heard = exact transcript in Devanagari.
 Return ONLY JSON: {"heard": string, "items": [{"name": string, "match": string, "sell": null, "buy": null, "unit": ""}]}
@@ -1088,7 +1092,7 @@ async function gemListen(wav,mode){
   const ex=mode==='set'?VX.pick(S.vxN==null?2:S.vxN):[];
   if(ex.length){
     parts.push({text:'VOICE EXAMPLES — recordings of THIS SAME shop owner reading known sentences, with the correct answer. Learn how he pronounces product names, pack sizes (लीटर/किलो/ग्राम/ml) and numbers. Do NOT copy the example products into the answer; extract only what he says in the NEW audio at the end.'});
-    ex.forEach((e,i)=>{ parts.push({inline_data:{mime_type:'audio/wav',data:e.b64}}); parts.push({text:'Example '+(i+1)+' — he said: "'+e.text+'" → items: '+JSON.stringify(e.items)}); });
+    ex.forEach((e,i)=>{ parts.push({inline_data:{mime_type:'audio/wav',data:e.b64}}); parts.push({text:'Example '+(i+1)+(e.shop?' (recorded in the noisy shop)':'')+' — he said: "'+e.text+'" → items: '+JSON.stringify(e.items)}); });
     parts.push({text:'NEW AUDIO (answer only for this):'});
   }
   parts.push({inline_data:{mime_type:'audio/wav',data:b64}});
@@ -1169,7 +1173,7 @@ async function recordStart(opt){
   opt=opt||{};
   if('speechSynthesis' in window) speechSynthesis.cancel();
   let stream;
-  try{ stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}}); }
+  try{ stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1,voiceIsolation:true}}).catch(()=>navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})); }
   catch(e){ micError(e); return; }
   const AC=window.AudioContext||window.webkitAudioContext;
   let ctx;
@@ -1178,10 +1182,15 @@ async function recordStart(opt){
   const src=ctx.createMediaStreamSource(stream);
   const proc=ctx.createScriptProcessor(4096,1,1);
   const mute=ctx.createGain(); mute.gain.value=0;
-  src.connect(proc); proc.connect(mute); mute.connect(ctx.destination);
+  // आवाज़ की पट्टी (≈120 Hz – 6 kHz) — पंखे/गाड़ी की गूँज और ऊपर की सीटी कटती है
+  let hp=null, lp=null;
+  try{ hp=ctx.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=120; lp=ctx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=6000;
+       src.connect(hp); hp.connect(lp); lp.connect(proc); }catch(e){ hp=lp=null; src.connect(proc); }
+  proc.connect(mute); mute.connect(ctx.destination);
   const owner=isOwner();
   // मालिक कई प्रोडक्ट बोलता है — बीच में रुक सकता है, इसलिए 2.5 सेकंड चुप रहने पर बंद (या बटन दबाकर)
   const st={stream,ctx,src,proc,mute,bufs:[],len:0,rate:ctx.sampleRate,spoke:false,peak:0,start:Date.now(),lastLoud:Date.now(),
+            floor:0.004, thr:0.015, rmsL:[], hp, lp,
             silence:opt.silence||(owner?1500:1200), max:opt.max||(owner?60000:15000), mode:owner?'set':'ask', onDone:opt.onDone||null, onTick:opt.onTick||null};
   proc.onaudioprocess=ev=>{
     if(recState!==st) return;
@@ -1189,7 +1198,11 @@ async function recordStart(opt){
     st.bufs.push(c); st.len+=c.length;
     let sum=0; for(let i=0;i<c.length;i++){ const v=c[i]; sum+=v*v; const av=v<0?-v:v; if(av>st.peak) st.peak=av; }
     const rms=Math.sqrt(sum/c.length), now=Date.now();
-    if(rms>0.015){ st.spoke=true; st.lastLoud=now; }
+    // शोर के हिसाब से सीमा: शांत हिस्सों से शोर का स्तर सीखो, बोलना = उससे ~2.5 गुना तेज़
+    st.floor = rms<st.floor ? st.floor*0.7+rms*0.3 : st.floor+(rms-st.floor)*0.015;   // नीचे जल्दी, ऊपर धीरे — शोर का स्तर
+    st.thr=Math.min(0.08,Math.max(0.015,st.floor*2.5));
+    st.rmsL.push(rms);
+    if(rms>st.thr){ st.spoke=true; st.lastLoud=now; }
     const sec=Math.floor((now-st.start)/1000);
     if(st.onTick) st.onTick(sec); else $('timer').textContent='● '+Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');
     if((st.spoke && now-st.lastLoud>st.silence) || now-st.start>st.max || (!st.spoke && now-st.start>7000)) stopRec();
@@ -1201,7 +1214,7 @@ async function recordStart(opt){
 }
 function stopRec(){
   const st=recState; if(!st) return; recState=null;
-  try{ st.proc.onaudioprocess=null; st.src.disconnect(); st.proc.disconnect(); st.mute.disconnect(); }catch(e){}
+  try{ st.proc.onaudioprocess=null; st.src.disconnect(); st.proc.disconnect(); st.mute.disconnect(); if(st.hp){ st.hp.disconnect(); st.lp.disconnect(); } }catch(e){}
   st.stream.getTracks().forEach(t=>t.stop()); try{ st.ctx.close(); }catch(e){}
   $('micBtn').classList.remove('listening','rec'); $('timer').textContent='';
   finishRec(st);
@@ -1224,7 +1237,8 @@ function encodeWav(bufs,len,inRate,outRate,peak){
   return new Blob([buf],{type:'audio/wav'});
 }
 function trimWav(st){
-  const loud=st.bufs.map(b=>{ let s2=0; for(let i=0;i<b.length;i+=4) s2+=b[i]*b[i]; return Math.sqrt(s2/(b.length/4))>0.015; });
+  const T=st.thr||0.015;
+  const loud=st.bufs.map((b,i)=>(st.rmsL&&st.rmsL[i]!=null)?st.rmsL[i]>T:(()=>{ let s2=0; for(let j=0;j<b.length;j+=4) s2+=b[j]*b[j]; return Math.sqrt(s2/(b.length/4))>T; })());
   let a=loud.indexOf(true), z=loud.lastIndexOf(true);
   let bufs=st.bufs;
   if(a>=0){ a=Math.max(0,a-3); z=Math.min(st.bufs.length-1,z+4); bufs=st.bufs.slice(a,z+1); }
@@ -1234,13 +1248,8 @@ function trimWav(st){
 async function finishRec(st){
   if(st.onDone){ if(!st.spoke||st.len<st.rate*0.3) return st.onDone(null); const t=trimWav(st); return st.onDone(t.wav,t.sec); }
   if(!st.spoke || st.len<st.rate*0.3){ $('heard').textContent='कुछ सुनाई नहीं दिया — फिर दबाएं'; return; }
-  // आगे-पीछे की चुप्पी काटो (छोटी फ़ाइल = जल्दी जवाब)
-  const loud=st.bufs.map(b=>{ let s2=0; for(let i=0;i<b.length;i+=4) s2+=b[i]*b[i]; return Math.sqrt(s2/(b.length/4))>0.015; });
-  let a=loud.indexOf(true), z=loud.lastIndexOf(true);
-  let bufs=st.bufs;
-  if(a>=0){ a=Math.max(0,a-3); z=Math.min(st.bufs.length-1,z+4); bufs=st.bufs.slice(a,z+1); }
-  const len=bufs.reduce((n,b)=>n+b.length,0);
-  const wav=encodeWav(bufs,len,st.rate,16000,st.peak);
+  // आगे-पीछे की चुप्पी/शोर काटो (छोटी फ़ाइल = जल्दी जवाब)
+  const {wav}=trimWav(st);
   await runAI(wav,st.mode);
 }
 const AI_DEADLINE=80000;
@@ -1755,9 +1764,14 @@ const VX={
   async load(){ const db=await this.open(); if(!db) return; await new Promise(res=>{ const q=db.transaction('clips').objectStore('clips').getAll(); q.onsuccess=()=>{ this.list=(q.result||[]).sort((a,b)=>a.id-b.id); res(); }; q.onerror=()=>res(); }); },
   async put(rec){ const db=await this.open(); if(!db) return; await new Promise(res=>{ const t=db.transaction('clips','readwrite'); t.objectStore('clips').put(rec); t.oncomplete=res; t.onerror=res; }); this.list=this.list.filter(x=>x.id!==rec.id).concat(rec).sort((a,b)=>a.id-b.id); },
   async clear(){ const db=await this.open(); if(db) await new Promise(res=>{ const t=db.transaction('clips','readwrite'); t.objectStore('clips').clear(); t.oncomplete=res; t.onerror=res; }); this.list=[]; },
-  pick(n){ if(!n||!this.list.length) return []; const multi=this.list.filter(x=>x.items.length>1), one=this.list.filter(x=>x.items.length<=1);
-    const out=[]; if(multi.length) out.push(multi[Math.floor(Math.random()*multi.length)]);
-    const rest=[...one].sort(()=>Math.random()-.5); while(out.length<n&&rest.length) out.push(rest.shift()); return out.slice(0,n); }
+  pick(n){ if(!n||!this.list.length) return [];
+    const rnd=a=>a[Math.floor(Math.random()*a.length)];
+    const quiet=this.list.filter(x=>!x.shop), shop=this.list.filter(x=>x.shop);
+    const out=[]; const add=x=>{ if(x&&!out.includes(x)) out.push(x); };
+    const multi=this.list.filter(x=>x.items.length>1); if(multi.length) add(rnd(multi));
+    if(shop.length&&out.length<n&&!out.some(x=>x.shop)) add(rnd(shop.filter(x=>!out.includes(x))));   // शोर वाला एक उदाहरण ज़रूर
+    const rest=[...this.list].filter(x=>!out.includes(x)).sort(()=>Math.random()-.5);
+    while(out.length<n&&rest.length) add(rest.shift()); return out.slice(0,n); }
 };
 const VX_DEFAULT=[['साखर',44],['शेंगदाणा पाव किलो',35],['मुरली तेल 5 लीटर',760],['तूर डाळ 1 किलो',140],['पोहे 500 ग्राम',30],['फॉर्च्यून तेल 1 लीटर',165],['चहा अर्धा किलो',260],['रवा',45]];
 function vxSentences(){
@@ -1776,29 +1790,36 @@ async function voiceTrainModal(){
   await VX.load();
   if(!S.vxSent){ S.vxSent=vxSentences(); save(); }
   const L=S.vxSent;
-  const done=id=>VX.list.some(x=>x.id===id);
+  let shopSet=!!S.vxShopTab;
+  const off=()=>shopSet?100:0;
+  const done=id=>VX.list.some(x=>x.id===id+off());
   const draw=()=>{
     const n=L.filter(x=>done(x.id)).length;
+    const nq=VX.list.filter(x=>!x.shop).length, ns=VX.list.filter(x=>x.shop).length;
     openModal(`<h3 class="goldText">🎙 मेरी आवाज़ सिखाएँ</h3>
-      <div class="heardBox" style="font-style:normal">हर लाइन का 🎙 दबाकर <b>जैसा लिखा है वैसा ही</b> अपनी आम आवाज़ में बोलें (रुकते ही रिकॉर्डिंग बंद)। ${n}/${L.length} तैयार।</div>
+      <div class="mBtns" style="margin-top:0"><button class="btn ${shopSet?'ghost':'gold'}" id="vxQ">🤫 शांत जगह (${nq})</button><button class="btn ${shopSet?'gold':'ghost'}" id="vxS">🏪 दुकान, शोर में (${ns})</button></div>
+      <div class="heardBox" style="font-style:normal">${shopSet?'<b>दुकान में, आम शोर के बीच</b> बोलें — ताकि Gemini शोर वाली आवाज़ भी पहचाने। ':''}हर लाइन का 🎙 दबाकर <b>जैसा लिखा है वैसा ही</b> अपनी आम आवाज़ में बोलें (रुकते ही रिकॉर्डिंग बंद)। ${n}/${L.length} तैयार।</div>
       <div id="vxList">${L.map(x=>`<div class="cRow frame silver" data-id="${x.id}" style="display:flex;align-items:center;gap:8px">
         <div style="flex:1;font-weight:700">${done(x.id)?'✔ ':''}${esc(x.text)}<div class="rOld vxSt" style="font-weight:500"></div></div>
         ${done(x.id)?`<button class="btn ghost" data-play="${x.id}" style="flex:0 0 auto;padding:8px 10px">▶</button>`:''}
         <button class="btn ${done(x.id)?'silver':'gold'}" data-rec="${x.id}" style="flex:0 0 auto;padding:8px 12px">🎙</button></div>`).join('')}</div>
       <div class="mBtns"><button class="btn gold" id="vxDone">✔ हो गया</button><button class="btn ghost" id="vxNew">↻ नए वाक्य</button></div>`);
-    $('vxDone').onclick=()=>{ if(vxRec) stopRec(); closeModal(); toast(n?('✔ '+n+' उदाहरण तैयार — अब Gemini आपकी आवाज़ के उदाहरण भी देखेगा'):'कोई उदाहरण नहीं'); };
+    $('vxQ').onclick=()=>{ if(vxRec) return; shopSet=false; S.vxShopTab=0; save(); draw(); };
+    $('vxS').onclick=()=>{ if(vxRec) return; shopSet=true; S.vxShopTab=1; save(); draw(); };
+    $('vxDone').onclick=()=>{ if(vxRec) stopRec(); closeModal(); toast(VX.list.length?('✔ '+VX.list.length+' उदाहरण तैयार — अब Gemini आपकी आवाज़ के उदाहरण भी देखेगा'):'कोई उदाहरण नहीं'); };
     $('vxNew').onclick=async()=>{ if(!confirmInline('vxNew','पुरानी recordings हटेंगी — फिर दबाएं')) return; await VX.clear(); S.vxSent=vxSentences(); save(); voiceTrainModal(); };
     $('vxList').onclick=async e=>{
-      const pb=e.target.closest('[data-play]'); if(pb){ const r=VX.list.find(x=>x.id===+pb.dataset.play); if(r){ new Audio('data:audio/wav;base64,'+r.b64).play().catch(()=>{}); } return; }
+      const pb=e.target.closest('[data-play]'); if(pb){ const r=VX.list.find(x=>x.id===+pb.dataset.play+off()); if(r){ new Audio('data:audio/wav;base64,'+r.b64).play().catch(()=>{}); } return; }
       const rb=e.target.closest('[data-rec]'); if(!rb) return;
       if(vxRec){ stopRec(); return; }
       const id=+rb.dataset.rec, row=rb.closest('.cRow'), stx=row.querySelector('.vxSt'), item=L.find(x=>x.id===id);
       rb.textContent='⏹'; rb.classList.add('danger'); stx.textContent='🎙 बोलिए…';
+      const sid=id+off(), isShop=shopSet;
       vxRec=await recordStart({silence:1300,max:12000,onTick:s=>{ stx.textContent='● '+s+' सेकंड'; },onDone:async(wav,sec)=>{
         vxRec=null;
         if(!wav){ stx.textContent='कुछ सुनाई नहीं दिया — फिर 🎙'; rb.textContent='🎙'; rb.classList.remove('danger'); return; }
         const b64=await blobToB64(wav);
-        await VX.put({id,text:item.text,items:item.items,b64,sec:Math.round(sec*10)/10,at:Date.now()});
+        await VX.put({id:sid,shop:isShop,text:item.text,items:item.items,b64,sec:Math.round(sec*10)/10,at:Date.now()});
         draw();
       }});
       if(!vxRec){ stx.textContent='माइक नहीं खुला'; rb.textContent='🎙'; rb.classList.remove('danger'); }
