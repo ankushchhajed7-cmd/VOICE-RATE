@@ -1,0 +1,35 @@
+name: Shop edition build
+
+# index.html बदलते ही दूसरी दुकान वाला version (voice-rate-shop/) फिर से बनाओ
+on:
+  push:
+    branches: [main]
+    paths:
+      - "index.html"
+      - "sw.js"
+      - "manifest.json"
+      - "*.png"
+      - "tools/build_shop.py"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: voice-rate-shop/ बनाओ
+        run: python3 tools/build_shop.py
+      - name: बदला हो तो commit
+        run: |
+          if [ -n "$(git status --porcelain voice-rate-shop)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add voice-rate-shop
+            git commit -m "Shop edition: index.html से फिर बना"
+            git push
+          else
+            echo "कुछ नहीं बदला"
+          fi

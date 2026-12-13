@@ -5,6 +5,7 @@ Ankush Kirana ke liye voice rate app. Maalik bolkar product + rate daalta hai. D
 ## Version history
 | Version | Date | Kya hua |
 |---|---|---|
+| v2.4.0 | 13 Dec 2026 | Ankush: app doosre dukaandar ko dena hai, sirf maalik wala, Firebase nahi dikhna chahiye. Ab **ek hi index.html, do version**: `<html data-edition="own">` (Ankush ka, waisa hi) aur `voice-rate-shop/` (data-edition="shop") jo `tools/build_shop.py` banata hai; Action `.github/workflows/shop-edition.yml` main par har push ke baad apne aap dobara banata hai. Shop version: `SHOP_ED` → Sync/Backup(cloud)/Missed `on()` false, staff link + 'दुकान वाला फ़ोन' button nahi, Firebase settings hatai, data alag key `voiceRate.shop.v1` (+ IndexedDB `voiceRateVXshop`), sync pill chhupi. Pehli baar: dukaan ka naam (header + poster + WhatsApp text) → Gemini key (Hindi 4 kadam + aistudio link, 'बाद में') → PIN. Browser me nahi chalta (sirf APK, `IN_APK`); jaanch ke liye `#try`. Settings: 🏪 naam badlo, 💾 sirf file backup. Ankush ke app me ⚙ → '📲 दूसरी दुकान को app दें' → `download/` page: APK button (apk-factory releases me package `com.ankushnewvision.voicerateshop` ka sabse naya), QR (isi page ka, kabhi nahi badalta) + QR photo, Hindi install kadam. sw.js: cache prefix se hi purane cache hatata (dono version ek doosre ka cache nahi mitaate). Guide: SHOP-GUIDE.md. Test: test_shop (43) + poster + download page pass |
 | v2.3.1 | 13 Dec 2026 | Ankush: 'आज का भाव' wali poori line hare square me highlight. `.listHead` ab gehra hara gradient dibba, hara border + glow, rounded 14px; heading 18px sunehra; buttons chhote pill, Poster button sunehra bhara hua (saaf dikhe), डालना बाकी laal. Baaki app ka kala-sunehra look waisa hi. Test pass |
 | v2.3.0 | 13 Dec 2026 | (1) Ankush: staff ne jo poocha aur list me nahi → maalik ko soochna. Staff phone (AI ya free voice) miss par Firebase vr/<shop>q/<key> = {n,c,t,f} (same naam = c+1, kharid data nahi), staff ko 'मालिक को बता दिया'. Maalik phone EventSource + 2 min poll, naya/badha → upar banner (dabao → list) + APK notify/vibrate (web: Notification agar permission). Header me laal '📝 डालना बाकी (N)'; list me ✎ रेट (naam bhara hua naya form) / ✕; rate daalte hi commit → cleanup → Firebase se DELETE. (2) Poster: kuch bhi pehle se tick nahi; 'हर आइटम का अलग Poster' = 1080×1080 ek item (naam bada, ₹rate sabse bada sunehra, प्रति unit, ANKUSH KIRANA, tareekh), max 10; share ek-ek ya sab saath (agar phone de), warna Photo save; purana chart 'सब एक चार्ट में' vikalp. Test: sab + test_missed pass |
 | v2.2.0 | 13 Dec 2026 | Ankush ne 3, 5, 6 chune. (3) 🖼 Poster: list header me 'Poster' (sirf maalik), products chuno (default aaj badle, warna sab), canvas 1080px sunehra-chandi frame, ANKUSH KIRANA, आज का भाव, tareekh, sirf bikri rate; Web Share se WhatsApp (jahan file share chale), warna Photo save (APK me blob download), aur 'sirf list text' wa.me. (5) 🔔 Staff phone: Sync.apply me purane vs naye rate milao (pehle se data ho tab), upar sunehra banner 12s + awaaz 'X का भाव बदला, अब …' (staff ka setting band kar sakta) + APK notify/vibrate. Kharid rate staff ko jata hi nahi. (6) ☁ Backup: roz (20 ghante baad) apne aap Firebase ke alag gupt raaste vr/bk… (22 akshar, staff ke link me nahi) par poora data kharid ke saath; Gemini key/PIN nahi. Settings: abhi Backup, 🔑 Backup code (VRB-…, copy/WhatsApp apne number par), code se wapas laao (dekho → haan). Test: sab + test_v220 pass. Asli phone par poster dikhna/share aur staff awaaz test baaki |
@@ -36,7 +37,10 @@ Ankush Kirana ke liye voice rate app. Maalik bolkar product + rate daalta hai. D
 | v1.0.0 | 25 Nov 2026 | Pehla build: voice se rate set, purana rate replace, naya product seedha add, Maalik (PIN) / Helper mode, voice se bhav poochna + bolkar jawab, smart matching (Hindi + Marathi), galti sudhar se seekhna (alias), NEW tag + merge, backup/restore, Gold-Silver design, PWA offline |
 
 ## Files
-- `index.html`: poora app (single file, vanilla JS)
+- `index.html`: poora app (single file, vanilla JS) — dono version isi se (`data-edition`)
+- `voice-rate-shop/`: doosri dukaan wala version — **apne aap banta hai** (`tools/build_shop.py`, Action shop-edition.yml), haath se na badlo
+- `download/`: QR + APK download page (doosri dukaan ke liye); `voice-rate-qr.png` share wali photo
+- `SHOP-GUIDE.md`: doosri dukaan ko app dene ke kadam (Hindi)
 - `SETUP.md`: Gemini key + Firebase + dukaan phone ke kadam (Hindi)
 - `manifest.json`, `sw.js` (network-first; Gemini/Firebase calls cache nahi)
 - Icons: `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png`, `favicon-32.png` (PIL script se bane, 2048px se chhote)
@@ -62,6 +66,7 @@ Ankush Kirana ke liye voice rate app. Maalik bolkar product + rate daalta hai. D
 - APK aur Chrome wala app apna data alag-alag rakhte hain (Backup/Restore se le ja sakte ho).
 
 ## Pending / next
+- Doosri dukaan: apk-factory se licensed APK (URL `.../VOICE-RATE/voice-rate-shop/`, license yes) — phir download page par dikhega. Asli phone par license → naam → Gemini → PIN test baaki.
 - Ankush ka asli test: Gemini key + Firebase setup (SETUP.md), phir dukaan me Hindi-Marathi mix bolkar 10–20 product. Galat pakde to example bhejna — prompt sudharenge.
 - Asli Gemini API aur asli mic is build me test nahi ho paye (sirf mock test) — pehle din dhyan se dekhna.
 - APK ke liye apk-factory me native voice + TTS bridge (Android SpeechRecognizer + TextToSpeech), agar APK chahiye.

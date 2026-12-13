@@ -6,4 +6,6 @@
 - **दुकान का फ़ोन:** मालिक जो रेट बदलता है वह Firebase से तुरंत यहाँ आता है। "साखर का भाव?" पूछें → स्क्रीन पर दिखेगा और ऐप बोलकर बताएगा।
 - हिंदी + मराठी मिक्स, Gold-Silver mirror डिज़ाइन, PWA (Add to Home screen)।
 
+दूसरी दुकान को app देना (सिर्फ मालिक वाला, बिना Firebase): [SHOP-GUIDE.md](SHOP-GUIDE.md) · QR page: `download/`
+
 पहली बार: [SETUP.md](SETUP.md) · Version और details: [STATE.md](STATE.md)

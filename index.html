@@ -1,9 +1,11 @@
 <!DOCTYPE html>
-<html lang="hi">
+<html lang="hi" data-edition="own">
 <head>
 <!--
   VOICE RATE — Ankush Kirana
-  Version: v2.3.1  (13 Dec 2026)
+  Version: v2.4.0  (13 Dec 2026)
+  v2.4.0 — 🏪 दूसरी दुकान वाला version (voice-rate-shop/): सिर्फ मालिक, Firebase नहीं, अपना दुकान का नाम,
+           अपनी Gemini key, license वाला APK + QR download page (download/). Ankush का app वैसा ही.
   v2.3.1 — "आज का भाव" वाली पूरी लाइन हरे चौकोर डिब्बे में, Poster बटन साफ़ दिखने वाला.
   v2.3.0 — 🖼 Poster अब हर आइटम का अलग (एक आइटम = एक सुनहरा poster), कुछ भी पहले से टिक नहीं; चार्ट वाला विकल्प भी बचा.
            📝 स्टाफ ने जो पूछा और लिस्ट में नहीं था → मालिक के फ़ोन पर सूचना + "डालना बाकी" लिस्ट; रेट डालते ही हटता है.
@@ -370,14 +372,14 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
 </style>
 </head>
 <body>
-<div class="splash" id="splash"><img src="icon-512.png" alt=""><div class="t goldText">VOICE RATE</div><div class="s silverText">ANKUSH KIRANA</div></div>
+<div class="splash" id="splash"><img src="icon-512.png" alt=""><div class="t goldText">VOICE RATE</div><div class="s silverText" id="splashShop">ANKUSH KIRANA</div></div>
 <div class="wrap">
   <header>
     <div class="brandRow">
       <img class="logo" src="icon-192.png" alt="VOICE RATE">
       <div class="brand">
         <h1 class="goldText">VOICE RATE</h1>
-        <div class="sub silverText">ANKUSH KIRANA</div>
+        <div class="sub silverText" id="hShop">ANKUSH KIRANA</div>
       </div>
     </div>
     <div class="hBtns">
@@ -387,7 +389,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
     </div>
   </header>
   <div class="infoBar">
-    <span class="verPill" id="verPill">v2.3.1</span>
+    <span class="verPill" id="verPill">v2.4.0</span>
     <span class="clock" id="clock">--</span>
     <span class="syncPill" id="syncPill">☁ Sync बंद</span>
   </div>
@@ -421,7 +423,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
   </div>
   <input class="search" id="search" type="search" placeholder="🔍  प्रोडक्ट खोजें…" autocomplete="off">
   <div class="list" id="list"></div>
-  <div class="ver" id="ver">VOICE RATE v2.3.1 · Ankush New Vision</div>
+  <div class="ver" id="ver">VOICE RATE v2.4.0 · Ankush New Vision</div>
 </div>
 
 <div class="bottomBar" id="bottomBar">
@@ -434,7 +436,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
 
 <script>
 'use strict';
-const APP_VERSION = 'v2.3.1';
+const APP_VERSION = 'v2.4.0';
 
 // ===================== CORE-START (parsing + matching, no DOM) =====================
 const HI_NUMS = ['एक','दो','तीन','चार','पांच','छह','सात','आठ','नौ','दस','ग्यारह','बारह','तेरह','चौदह','पंद्रह','सोलह','सत्रह','अठारह','उन्नीस','बीस',
@@ -671,7 +673,9 @@ if(typeof module!=='undefined'){ module.exports={parseUtterance,phoKey,translit,
 if(typeof document!=='undefined'){ (function app(){
 
 // ---------------- storage ----------------
-const KEY='voiceRate.v1';
+// दूसरी दुकान वाला version (voice-rate-shop/): सिर्फ मालिक, Firebase/sync/cloud backup नहीं, अपना दुकान का नाम
+const SHOP_ED=document.documentElement.dataset.edition==='shop';
+const KEY=SHOP_ED?'voiceRate.shop.v1':'voiceRate.v1';
 let DB=load();
 function load(){
   try{ const d=JSON.parse(localStorage.getItem(KEY)||'null'); if(d&&d.products){ d.settings=d.settings||{}; return d; } }catch(e){}
@@ -680,6 +684,7 @@ function load(){
 function save(){ try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){toast('⚠ Save नहीं हुआ')} }
 function commit(){ save(); Sync.dirty(); try{ if(isOwner()&&typeof Missed!=='undefined') Missed.cleanup(); }catch(e){} }          // product बदले → save + दुकान वाले फ़ोन पर भेजो
 const S=DB.settings;
+if(SHOP_ED){ ['dbUrl','shop','device','syncDirty','bkId','bkLast','missed','staffAlertSpeak'].forEach(k=>delete S[k]); }   // Firebase वाली कोई setting नहीं
 // पुराने Sarvam settings हटाओ (v2.0.0 में Sarvam नहीं)
 ['sarvamOn','sarvamKey','sarvamOwnerOnly','sarvamMode','sarvamProxy','sarvamSec'].forEach(k=>delete S[k]);
 if(S.gVer!=='2.0.3'&&S.gVer!=='2.0.4'){ S.gModel=null; S.gModels=null; S.gCfgBy={}; delete S.gCfg; delete S.gCfg2; }
@@ -688,10 +693,20 @@ if(S.gVer!=='2.0.5'){ S.gModel=null; S.gModels=null; S.gCfgBy={}; S.gVer='2.0.5'
 const $=id=>document.getElementById(id);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const isStaff=()=>S.device==='staff';
+const isStaff=()=>!SHOP_ED && S.device==='staff';
 const isOwner=()=>!isStaff() && S.mode==='owner';
 const NEW_DAYS=7;
 const IN_APK=!!window.ANVAlert;
+const SHOP_NAME=()=>SHOP_ED?(String(S.shopName||'').trim()||'मेरी दुकान'):'ANKUSH KIRANA';   // ऊपर + poster
+const SHOP_TXT=()=>SHOP_ED?SHOP_NAME():'Ankush Kirana';                                      // WhatsApp text
+const POSTER_FOOT=()=>SHOP_ED?'VOICE RATE':'ANKUSH NEW VISION';
+const GIVE_URL='https://ankushchhajed7-cmd.github.io/VOICE-RATE/download/';                 // दूसरी दुकान को app देने वाला QR page
+function renderShop(){
+  const n=SHOP_NAME(); const h=$('hShop'); if(h) h.textContent=n; const sp=$('splashShop'); if(sp) sp.textContent=n;
+  document.title='VOICE RATE — '+SHOP_TXT();
+  if(SHOP_ED){ const sy=$('syncPill'); if(sy) sy.style.display='none'; }
+}
+renderShop();
 
 // ---------------- helpers ----------------
 function fmtRate(r){ if(r==null||r==='') return '—'; r=+r; return Number.isInteger(r)? String(r) : r.toFixed(2); }
@@ -792,7 +807,7 @@ function renderEngine(){
   $('langSw').style.display=ai?'none':'inline-flex';
   [...$('langSw').children].forEach(b=>b.classList.toggle('on',b.dataset.lang===(S.lang||'hi-IN')));
 }
-function renderAll(){renderMode();renderStats();renderList();renderEngine();Sync.renderPill()}
+function renderAll(){renderMode();renderStats();renderList();renderEngine();Sync.renderPill();renderShop()}
 
 // ---------------- result card ----------------
 let lastAction=null;
@@ -1595,7 +1610,7 @@ $('micBtn').onclick=()=>{
 // ============ Firebase online sync (Realtime Database REST — कोई SDK नहीं) ============
 const Sync={
   state:'off', last:0, t:null, es:null, err:'',
-  on(){ return !!(S.dbUrl && S.shop); },
+  on(){ return !SHOP_ED && !!(S.dbUrl && S.shop); },
   url(){ return String(S.dbUrl).replace(/\/+$/,'')+'/vr/'+encodeURIComponent(S.shop)+'.json'; },
   pack(){ const o={}; DB.products.forEach(p=>{ o[p.id]={n:p.name,r:p.rate,u:p.unit||'',a:(p.aliases||[]).slice(0,20),x:(p.fix||[]).slice(-15),c:p.created||0,t:p.updated||0}; }); return o; },  // खरीद रेट नहीं भेजते
   unpack(o){ return Object.keys(o||{}).map(id=>{ const x=o[id]||{}; return {id,name:String(x.n||''),rate:+x.r,unit:x.u||'',aliases:Array.isArray(x.a)?x.a:[],fix:Array.isArray(x.x)?x.x:[],created:x.c||0,updated:x.t||0,seen:true}; }).filter(p=>p.name&&p.rate>0); },
@@ -1758,7 +1773,7 @@ function setupPin(){
       S.pin=v2; save(); delete $('modal').dataset.lock; closeModal(); toast('✔ PIN सेट हो गया'); return true;
     },false),200);
     return true;
-  },false,'<div class="mBtns" style="margin-top:14px"><button class="btn silver" id="pinStaff">🏪 यह दुकान वाला फ़ोन है (link डालें)</button></div>');
+  },false,SHOP_ED?'':'<div class="mBtns" style="margin-top:14px"><button class="btn silver" id="pinStaff">🏪 यह दुकान वाला फ़ोन है (link डालें)</button></div>');
   const b=$('pinStaff'); if(b) b.onclick=staffJoinModal;
 }
 function staffJoinModal(){
@@ -1787,7 +1802,7 @@ $('modeChip').onclick=()=>{
 // ---------------- 🎙 मेरी आवाज़ सिखाएँ (उदाहरण recordings, सिर्फ इसी फ़ोन में) ----------------
 const VX={
   list:[], db:null,
-  open(){ return new Promise(res=>{ if(this.db) return res(this.db); try{ const r=indexedDB.open('voiceRateVX',1); r.onupgradeneeded=()=>r.result.createObjectStore('clips',{keyPath:'id'}); r.onsuccess=()=>{this.db=r.result;res(this.db)}; r.onerror=()=>res(null); }catch(e){ res(null); } }); },
+  open(){ return new Promise(res=>{ if(this.db) return res(this.db); try{ const r=indexedDB.open(SHOP_ED?'voiceRateVXshop':'voiceRateVX',1); r.onupgradeneeded=()=>r.result.createObjectStore('clips',{keyPath:'id'}); r.onsuccess=()=>{this.db=r.result;res(this.db)}; r.onerror=()=>res(null); }catch(e){ res(null); } }); },
   async load(){ const db=await this.open(); if(!db) return; await new Promise(res=>{ const q=db.transaction('clips').objectStore('clips').getAll(); q.onsuccess=()=>{ this.list=(q.result||[]).sort((a,b)=>a.id-b.id); res(); }; q.onerror=()=>res(); }); },
   async put(rec){ const db=await this.open(); if(!db) return; await new Promise(res=>{ const t=db.transaction('clips','readwrite'); t.objectStore('clips').put(rec); t.oncomplete=res; t.onerror=res; }); this.list=this.list.filter(x=>x.id!==rec.id).concat(rec).sort((a,b)=>a.id-b.id); },
   async clear(){ const db=await this.open(); if(db) await new Promise(res=>{ const t=db.transaction('clips','readwrite'); t.objectStore('clips').clear(); t.oncomplete=res; t.onerror=res; }); this.list=[]; },
@@ -1902,7 +1917,7 @@ async function makePoster(list){
   g.lineWidth=2; g.strokeStyle=silver(0,W); g.strokeRect(38,38,W-76,H-76);
   // शीर्षक
   g.textAlign='center'; g.textBaseline='middle';
-  g.fillStyle=silver(200,W-200); g.font=`700 34px ${BRAND}`; g.fillText('ANKUSH KIRANA',W/2,100);
+  g.fillStyle=silver(200,W-200); { const sn=SHOP_NAME(); let bs=34; g.font=`700 ${bs}px ${BRAND}`; while(g.measureText(sn).width>W-200&&bs>18){ bs-=2; g.font=`700 ${bs}px ${BRAND}`; } g.fillText(sn,W/2,100); }
   g.fillStyle=gold(150,W-150); g.font=`800 92px ${SANS}`; g.fillText('आज का भाव',W/2,190);
   const d=new Date(); g.fillStyle='#d7dade'; g.font=`500 30px ${SANS}`;
   g.fillText(d.toLocaleDateString('hi-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Kolkata'}),W/2,262);
@@ -1921,7 +1936,7 @@ async function makePoster(list){
   // नीचे
   const fy=top+list.length*rowH+40; g.fillStyle=gold(100,W-100); g.fillRect(100,fy,W-200,2);
   g.textAlign='center'; g.fillStyle='#d7dade'; g.font=`500 28px ${SANS}`; g.fillText('भाव बदल सकते हैं · दुकान पर पूछें',W/2,fy+45);
-  g.fillStyle=silver(300,W-300); g.font=`700 24px ${BRAND}`; g.fillText('ANKUSH NEW VISION',W/2,fy+88);
+  g.fillStyle=silver(300,W-300); g.font=`700 24px ${BRAND}`; g.fillText(POSTER_FOOT(),W/2,fy+88);
   return await new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error('image')),'image/png'));
 }
 // एक आइटम = एक poster (1080×1080)
@@ -1935,7 +1950,7 @@ async function makeSinglePoster(p){
   g.lineWidth=12; g.strokeStyle=gold(0,W); g.strokeRect(22,22,W-44,H-44);
   g.lineWidth=3; g.strokeStyle=silver(0,W); g.strokeRect(46,46,W-92,H-92);
   g.textAlign='center'; g.textBaseline='middle';
-  g.fillStyle=silver(250,W-250); g.font=`700 42px ${BRAND}`; g.fillText('ANKUSH KIRANA',W/2,130);
+  g.fillStyle=silver(250,W-250); { const sn=SHOP_NAME(); let bs=42; g.font=`700 ${bs}px ${BRAND}`; while(g.measureText(sn).width>W-200&&bs>20){ bs-=2; g.font=`700 ${bs}px ${BRAND}`; } g.fillText(sn,W/2,130); }
   g.fillStyle='#d7dade'; g.font=`500 32px ${SANS}`; g.fillText('आज का भाव',W/2,190);
   g.fillStyle=gold(150,W-150); g.fillRect(170,230,W-340,3);
   // नाम — बड़ा, ज़रूरत हो तो दो लाइन
@@ -1950,7 +1965,7 @@ async function makeSinglePoster(p){
   g.fillStyle=gold(170,W-170); g.fillRect(170,880,W-340,3);
   g.fillStyle='#d7dade'; g.font=`500 32px ${SANS}`;
   g.fillText(new Date().toLocaleDateString('hi-IN',{day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Kolkata'}),W/2,930);
-  g.fillStyle=silver(330,W-330); g.font=`700 26px ${BRAND}`; g.fillText('ANKUSH NEW VISION',W/2,985);
+  g.fillStyle=silver(330,W-330); g.font=`700 26px ${BRAND}`; g.fillText(POSTER_FOOT(),W/2,985);
   return await new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error('image')),'image/png'));
 }
 function singleShare(blobs,list){
@@ -1974,7 +1989,7 @@ function singleShare(blobs,list){
   $('ssClose').onclick=()=>{ closeModal(); setTimeout(()=>urls.forEach(u=>URL.revokeObjectURL(u)),5000); };
 }
 function posterText(list){
-  return '*आज का भाव — Ankush Kirana*\n'+new Date().toLocaleDateString('hi-IN',{day:'numeric',month:'long',timeZone:'Asia/Kolkata'})+'\n\n'+list.map(p=>p.name+' — ₹'+fmtRate(p.rate)+(p.unit?' / '+p.unit:'')).join('\n');
+  return '*आज का भाव — '+SHOP_TXT()+'*\n'+new Date().toLocaleDateString('hi-IN',{day:'numeric',month:'long',timeZone:'Asia/Kolkata'})+'\n\n'+list.map(p=>p.name+' — ₹'+fmtRate(p.rate)+(p.unit?' / '+p.unit:'')).join('\n');
 }
 function posterShare(blob,list){
   const url=URL.createObjectURL(blob), name='aaj-ka-bhav-'+todayKey(Date.now())+'.png';
@@ -1985,7 +2000,7 @@ function posterShare(blob,list){
     <div class="mBtns">${canFile?'<button class="btn gold" id="psShare">📤 WhatsApp पर भेजें</button>':''}<button class="btn ${canFile?'silver':'gold'}" id="psDl">⬇ Photo save करें</button></div>
     <div class="mBtns"><button class="btn ghost" id="psTxt">💬 सिर्फ लिस्ट (text) WhatsApp पर</button><button class="btn ghost" id="psClose">✕</button></div>
     ${canFile?'':'<div class="rOld">इस फ़ोन/app से photo सीधे नहीं जाती — Photo save करें, फिर WhatsApp में gallery से भेजें।</div>'}`);
-  if(canFile) $('psShare').onclick=async()=>{ try{ await navigator.share({files:[file],title:'आज का भाव',text:'आज का भाव — Ankush Kirana'}); }catch(e){ if(e&&e.name!=='AbortError') toast('Share नहीं हुआ — Photo save करें'); } };
+  if(canFile) $('psShare').onclick=async()=>{ try{ await navigator.share({files:[file],title:'आज का भाव',text:'आज का भाव — '+SHOP_TXT()}); }catch(e){ if(e&&e.name!=='AbortError') toast('Share नहीं हुआ — Photo save करें'); } };
   $('psDl').onclick=()=>{ const a=document.createElement('a'); a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove(); toast('⬇ Photo save हो रही है'); };
   $('psTxt').onclick=()=>window.open('https://wa.me/?text='+encodeURIComponent(posterText(list)),'_blank');
   $('psClose').onclick=()=>{ closeModal(); setTimeout(()=>URL.revokeObjectURL(url),5000); };
@@ -2013,7 +2028,7 @@ function showRateAlert(ch){
 
 // ---------------- ☁ रोज़ का Backup (सिर्फ मालिक का अलग गुप्त रास्ता) ----------------
 const Backup={
-  on(){ return !!(S.dbUrl && isOwner()); },
+  on(){ return !SHOP_ED && !!(S.dbUrl && isOwner()); },
   id(){ if(!S.bkId){ S.bkId='bk'+newShopCode().slice(2)+newShopCode().slice(2,8); save(); } return S.bkId; },
   url(id,db){ return String(db||S.dbUrl).replace(/\/+$/,'')+'/vr/'+encodeURIComponent(id||this.id())+'.json'; },
   code(){ return 'VRB-'+btoa(JSON.stringify({d:S.dbUrl,b:this.id()})); },
@@ -2041,7 +2056,7 @@ setTimeout(()=>Backup.auto(),4000); setInterval(()=>Backup.auto(),3600e3);
 const Missed={
   list:{}, es:null, poll:null,
   url(k){ return String(S.dbUrl).replace(/\/+$/,'')+'/vr/'+encodeURIComponent(S.shop+'q')+(k?'/'+encodeURIComponent(k):'')+'.json'; },
-  on(){ return !!(S.dbUrl&&S.shop); },
+  on(){ return !SHOP_ED && !!(S.dbUrl&&S.shop); },
   key(n){ const s=rawKey(n); let h=5381; for(const ch of s) h=((h*33)^ch.codePointAt(0))>>>0; return 'k'+h.toString(36); },
   async report(name){                      // दुकान वाले फ़ोन से
     name=String(name||'').trim(); if(!name) return false;
@@ -2111,7 +2126,7 @@ function missedModal(){
 
 function settingsModal(){
   const o=isOwner(), staff=isStaff();
-  const syncBlock = staff ? `
+  const syncBlock = SHOP_ED ? '' : staff ? `
    <div class="setHead goldText">☁ दुकान का फ़ोन</div>
    <div class="setRow"><div class="l">मालिक के फ़ोन से जुड़ा है<small>${esc(S.dbUrl||'')}</small></div><span class="${Sync.state==='err'?'errMsg':'okMsg'}">${Sync.state==='err'?'error':'✔'}</span></div>
    <div class="setRow"><div class="l">अभी रेट मंगाएं</div><button class="btn silver" id="stRef">⟳ मंगाएं</button></div>
@@ -2142,14 +2157,23 @@ function settingsModal(){
    <div class="setRow"><div class="l">Free voice की भाषा<small>सिर्फ तब, जब Gemini key न हो</small></div>
      <select id="sLang" class="btn ghost"><option value="hi-IN" ${S.lang!=='mr-IN'?'selected':''}>हिंदी</option><option value="mr-IN" ${S.lang==='mr-IN'?'selected':''}>मराठी</option></select></div>
    ${syncBlock}
+   ${o&&SHOP_ED?`
+   <div class="setHead goldText">🏪 मेरी दुकान</div>
+   <div class="field" style="margin-top:8px"><label>दुकान का नाम (ऊपर और Poster पर दिखेगा)</label><input id="shName" value="${esc(S.shopName||'')}" placeholder="जैसे: श्री गणेश किराना" maxlength="40" autocomplete="off"></div>
+   <div class="mBtns"><button class="btn gold" id="shSave">✔ नाम Save</button></div>`:''}
+   ${o&&!SHOP_ED?`
+   <div class="setHead goldText">📲 दूसरी दुकान को app दें</div>
+   <div class="setRow"><div class="l">QR वाला download page<small>दुकानदार QR scan करके APK लेगा — उसमें Firebase, staff link और आपका कोई data नहीं</small></div><button class="btn gold" id="sGive">खोलें</button></div>`:''}
    ${o?`
    <div class="setHead goldText">🔐 और</div>
    <div class="setRow"><div class="l">PIN बदलें</div><button class="btn silver" id="sPin">बदलें</button></div>
+   ${SHOP_ED?`<div class="setHead goldText">💾 Backup</div>
+   <div class="rOld">रेट सिर्फ इसी फ़ोन में रहते हैं। हफ़्ते में एक बार Backup फाइल download करके WhatsApp पर खुद को या Google Drive में रख लें।</div>`:`
    <div class="setHead goldText">☁ रोज़ का Backup</div>
    <div class="setRow"><div class="l">अपने आप हर दिन<small>${S.dbUrl?('आखिरी: '+(S.bkLast?esc(ago(S.bkLast)):'अभी नहीं')+' · मालिक का अलग गुप्त रास्ता, दुकान वाला फ़ोन इसे नहीं पढ़ सकता'):'पहले ऊपर Firebase URL जोड़ें'}</small></div><button class="btn gold" id="bkNow" ${S.dbUrl?'':'disabled'}>अभी Backup</button></div>
    ${S.dbUrl?`<div class="setRow"><div class="l">🔑 Backup code<small>नया फ़ोन लें तो यही code चाहिए — सिर्फ अपने पास रखें, इसमें खरीद रेट भी हैं</small></div><button class="btn silver" id="bkCode">Code देखें</button></div>`:''}
    <div class="linkBox" id="bkBox" style="display:none"></div>
-   <div class="setRow"><div class="l">↩ Backup code से वापस लाएँ<small>नए फ़ोन में: code paste करें</small></div><button class="btn silver" id="bkRest">वापस लाएँ</button></div>
+   <div class="setRow"><div class="l">↩ Backup code से वापस लाएँ<small>नए फ़ोन में: code paste करें</small></div><button class="btn silver" id="bkRest">वापस लाएँ</button></div>`}
    <div class="setRow"><div class="l">💾 Backup लें<small>सारे रेट एक फाइल में</small></div><button class="btn gold" id="sExp">Download</button></div>
    <div class="setRow"><div class="l">📂 Backup वापस डालें</div><button class="btn silver" id="sImp">फाइल चुनें</button><input type="file" id="sFile" accept=".json,application/json" style="display:none"></div>
    <div class="setRow"><div class="l">🗑 सारे प्रोडक्ट हटाएं</div><button class="btn danger" id="sClear">हटाएं</button></div>`:''}
@@ -2210,7 +2234,7 @@ function settingsModal(){
     };
   }
   if(o){
-    $('dbOn').onclick=async()=>{
+    if($('dbOn')) $('dbOn').onclick=async()=>{
       const u=$('dbUrl').value.trim().replace(/\/+$/,''), m=$('dbMsg');
       if(!validDbUrl(u)){ m.innerHTML='<span class="errMsg">❌ URL ऐसा होना चाहिए: https://आपका-project-default-rtdb.asia-southeast1.firebasedatabase.app</span>'; return; }
       S.dbUrl=u; if(!S.shop) S.shop=newShopCode(); save();
@@ -2230,8 +2254,10 @@ function settingsModal(){
     const cp=$('stCopy'); if(cp) cp.onclick=async()=>{ try{ await navigator.clipboard.writeText(Sync.staffLink()); toast('📋 link copy हुआ'); }catch(e){ toast('link को दबाकर रखें और copy करें'); } };
     const wa=$('stWa'); if(wa) wa.onclick=()=>{ window.open('https://wa.me/?text='+encodeURIComponent('VOICE RATE — दुकान वाला फ़ोन: यह link Chrome में खोलें\n'+Sync.staffLink()),'_blank'); };
     $('sPin').onclick=()=>askPin(()=>setTimeout(setupPin,200));
+    const shs=$('shSave'); if(shs) shs.onclick=()=>{ const v=$('shName').value.trim().slice(0,40); if(!v) return toast('दुकान का नाम लिखें'); S.shopName=v; save(); renderShop(); toast('✔ नाम Save हुआ'); };
+    const gv=$('sGive'); if(gv) gv.onclick=()=>window.open(GIVE_URL,'_blank');
     $('sExp').onclick=()=>{
-      const blob=new Blob([JSON.stringify({app:'VOICE RATE',version:APP_VERSION,exported:new Date().toISOString(),products:DB.products},null,1)],{type:'application/json'});
+      const blob=new Blob([JSON.stringify({app:'VOICE RATE',version:APP_VERSION,exported:new Date().toISOString(),shopName:SHOP_ED?(S.shopName||''):undefined,products:DB.products},null,1)],{type:'application/json'});
       const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
       a.download='voice-rate-backup-'+new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'})+'.json'; a.click();
       setTimeout(()=>URL.revokeObjectURL(a.href),2000); toast('💾 Backup download हुआ');
@@ -2241,7 +2267,7 @@ function settingsModal(){
       box.innerHTML=`<div style="word-break:break-all;font:600 12px monospace">${esc(code)}</div><div class="mBtns"><button class="btn gold" id="bkCopy">📋 Copy</button><button class="btn silver" id="bkWa">WhatsApp (सिर्फ अपने नंबर पर)</button></div>`;
       $('bkCopy').onclick=async()=>{ try{ await navigator.clipboard.writeText(code); toast('📋 code copy हुआ'); }catch(e){ toast('code को दबाकर रखें और copy करें'); } };
       $('bkWa').onclick=()=>window.open('https://wa.me/?text='+encodeURIComponent('VOICE RATE backup code (किसी को न दें):\n'+code),'_blank'); };
-    $('bkRest').onclick=()=>{
+    const bkr=$('bkRest'); if(bkr) bkr.onclick=()=>{
       openModal(`<h3 class="goldText">↩ Backup से वापस लाएँ</h3><div class="field"><label>Backup code</label><input id="bkIn" placeholder="VRB-…" autocomplete="off"></div>
         <div class="rOld" id="bkMsg"></div><div class="mBtns"><button class="btn gold" id="bkGo">देखें</button><button class="btn ghost" id="bkX">✕</button></div>`);
       $('bkX').onclick=closeModal;
@@ -2261,6 +2287,7 @@ function settingsModal(){
       rd.onload=()=>{ try{ const d=JSON.parse(rd.result); if(!Array.isArray(d.products)) throw 0;
           lastAction={type:'batch',snap:snapshot()};
           DB.products=d.products.filter(p=>p&&p.name&&p.rate>0).map(p=>({id:p.id||uid(),name:String(p.name),rate:+p.rate,buy:num(p.buy)||undefined,unit:p.unit||'',aliases:p.aliases||[],fix:p.fix||[],created:p.created||Date.now(),updated:p.updated||Date.now(),seen:true}));
+          if(SHOP_ED&&d.shopName&&!S.shopName) S.shopName=String(d.shopName).slice(0,40);
           commit(); closeModal(); renderAll(); toast('✔ '+DB.products.length+' प्रोडक्ट वापस आए');
         }catch(err){ toast('❌ गलत फाइल'); } };
       rd.readAsText(f);
@@ -2296,6 +2323,71 @@ async function checkUpdate(){
 setTimeout(checkUpdate,1500);
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ checkUpdate(); if(isStaff()&&Sync.on()&&Sync.state!=='live') Sync.listen(); } });
 
+// ---------------- 🏪 दूसरी दुकान वाला version: पहली बार की setup ----------------
+// License APK खुद जाँचता है (apk-factory)। Browser में खोला तो app नहीं चलता — सिर्फ "#try" से (Ankush की जाँच के लिए)।
+function shopAllowed(){
+  if(IN_APK) return true;
+  try{ if(/(^|[#&])try\b/.test(location.hash)) localStorage.setItem('vrShopTry','1'); return localStorage.getItem('vrShopTry')==='1'; }catch(e){ return false; }
+}
+function shopFirstRun(){
+  if(!SHOP_ED) return;
+  if(!shopAllowed()){
+    openModal(`<h3 class="goldText" style="text-align:center">🔒 VOICE RATE</h3>
+      <div class="heardBox" style="font-style:normal;text-align:center">यह app सिर्फ license वाले VOICE RATE APK में चलता है।<br>APK जिसने app दिया उनसे लें।</div>`);
+    $('modal').dataset.lock='1'; return;
+  }
+  if(!String(S.shopName||'').trim()) return shopNameModal(shopFirstRun);
+  if(!S.gKey && !S.gAsked) return shopGemModal(shopFirstRun);
+  if(!S.pin) return setupPin();
+}
+function shopNameModal(next){
+  openModal(`<h3 class="goldText">🏪 आपकी दुकान</h3>
+    <div class="heardBox" style="font-style:normal">नमस्ते! पहले अपनी दुकान का नाम लिखें — यह ऊपर और "आज का भाव" poster पर दिखेगा।</div>
+    <div class="field"><label>दुकान का नाम</label><input id="fsName" value="${esc(S.shopName||'')}" placeholder="जैसे: श्री गणेश किराना" maxlength="40" autocomplete="off"></div>
+    <div class="rOld" id="fsMsg" style="min-height:18px"></div>
+    <div class="mBtns"><button class="btn gold" id="fsOk">आगे ➜</button></div>`);
+  $('modal').dataset.lock='1';
+  attachTr($('fsName'));
+  $('fsOk').onclick=()=>{
+    trFinish($('fsName'));
+    const v=$('fsName').value.trim().slice(0,40);
+    if(!v){ $('fsMsg').innerHTML='<span class="errMsg">दुकान का नाम लिखें</span>'; return; }
+    S.shopName=v; save(); renderShop(); delete $('modal').dataset.lock; closeModal();
+    if(next) setTimeout(next,250);
+  };
+}
+function shopGemModal(next){
+  openModal(`<h3 class="goldText">🎯 Gemini key (मुफ़्त)</h3>
+    <div class="heardBox" style="font-style:normal">बोलकर रेट डालने के लिए Google की मुफ़्त Gemini key चाहिए। इसी फ़ोन में 2 मिनट लगेंगे:</div>
+    <div class="rOld" style="line-height:1.7;margin:6px 0 10px">
+      <b>1.</b> नीचे "key बनाने का page" दबाएँ (Chrome में खुलेगा)<br>
+      <b>2.</b> अपने Google (Gmail) account से login करें, शर्तें मानें<br>
+      <b>3.</b> <b>Create API key</b> दबाएँ, बनी हुई key copy करें (AIza… से शुरू)<br>
+      <b>4.</b> वापस इस app में आएँ, key नीचे डिब्बे में paste करें, <b>✔ Save + Test</b> दबाएँ</div>
+    <div class="mBtns"><button class="btn silver" id="fgOpen">🌐 key बनाने का page</button></div>
+    <div class="field"><label>Gemini API key</label><input id="fgKey" type="password" autocomplete="off" placeholder="AIza… यहाँ paste करें"><small>Key सिर्फ इसी फ़ोन में रहती है, कहीं और नहीं जाती।</small></div>
+    <div class="rOld" id="fgMsg" style="min-height:18px"></div>
+    <div class="mBtns"><button class="btn gold" id="fgSave">✔ Save + Test</button><button class="btn ghost" id="fgLater">बाद में</button></div>
+    <div class="rOld">बाद में भी ⚙ सेटिंग्स → 🎯 Gemini में डाल सकते हैं। Key के बिना रेट हाथ से (＋ प्रोडक्ट जोड़ें) डाल सकते हैं।</div>`);
+  $('modal').dataset.lock='1';
+  const done=()=>{ S.gAsked=true; save(); renderAll(); delete $('modal').dataset.lock; closeModal(); if(next) setTimeout(next,250); };
+  $('fgOpen').onclick=()=>window.open('https://aistudio.google.com/apikey','_blank');
+  $('fgLater').onclick=done;
+  $('fgSave').onclick=async()=>{
+    const k=$('fgKey').value.trim(), m=$('fgMsg');
+    if(!k){ m.innerHTML='<span class="errMsg">पहले key paste करें</span>'; return; }
+    S.gKey=k; S.gModel=null; S.gModels=null; S.gCfgBy={}; gemDown=false; save();
+    m.textContent='⏳ Gemini से जुड़ रहा हूँ…'; $('fgSave').disabled=true;
+    aiCtl=new AbortController(); const ctl=aiCtl, dl=setTimeout(()=>ctl.abort('timeout'),AI_DEADLINE);
+    try{
+      const model=await gemPickModel(true);
+      await gemAsk([{text:'Reply with only this JSON: {"ok":true}'}]);
+      m.innerHTML='<span class="okMsg">✔ Gemini जुड़ गया ('+esc(model)+')</span>'; setTimeout(done,900);
+    }catch(err){ m.innerHTML='<span class="errMsg">❌ '+esc(gemErrMsg(err))+'</span><br><small>key दोबारा copy करके देखें, या "बाद में" दबाएँ</small>'; $('fgSave').disabled=false; }
+    finally{ clearTimeout(dl); aiCtl=null; }
+  };
+}
+
 // ---------------- events ----------------
 $('addBtn').onclick=()=>editModal(null);
 $('langSw').onclick=e=>{const b=e.target.closest('[data-lang]'); if(!b) return; S.lang=b.dataset.lang; save(); renderEngine(); toast('बोलने की भाषा: '+(S.lang==='hi-IN'?'हिंदी':'मराठी'));};
@@ -2318,7 +2410,7 @@ $('result').onclick=e=>{
 
 // ---------------- boot ----------------
 (function boot(){
-  const link=readStaffLink(location.hash);
+  const link=SHOP_ED?null:readStaffLink(location.hash);
   if(link){
     history.replaceState(null,'',location.pathname);
     const ownerHere=!isStaff() && DB.products.length>0;
@@ -2331,11 +2423,12 @@ $('result').onclick=e=>{
   setTimeout(()=>Missed.start(),300);
   VX.load();
   setTimeout(()=>{ trFixOld().catch(()=>{}); },1500);
-  if(!S.pin && !isStaff()) setTimeout(setupPin,1300);
+  if(SHOP_ED) setTimeout(shopFirstRun,1300);
+  else if(!S.pin && !isStaff()) setTimeout(setupPin,1300);
   setTimeout(()=>{ const sp=$('splash'); sp.classList.add('hide'); setTimeout(()=>sp.remove(),600); },900);
 })();
 if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
-window.__VR={makeSinglePoster,Missed,missedModal,showRates,posterModal,makePoster,posterText,Backup,showRateAlert,rateChanges,setSpeakHook:f=>{window.__speakHook=f},VX,vxSentences,gemListen,runAI,DB,handleSpeech,handleAI,renderAll,Sync,resolveProduct,scoreModel,parseJsonLoose,openConfirm};
+window.__VR={SHOP_ED,shopFirstRun,shopNameModal,shopGemModal,SHOP_NAME,makeSinglePoster,Missed,missedModal,showRates,posterModal,makePoster,posterText,Backup,showRateAlert,rateChanges,setSpeakHook:f=>{window.__speakHook=f},VX,vxSentences,gemListen,runAI,DB,handleSpeech,handleAI,renderAll,Sync,resolveProduct,scoreModel,parseJsonLoose,openConfirm};
 })(); }
 </script>
 </body>
