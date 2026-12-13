@@ -66,7 +66,7 @@ Ankush Kirana ke liye voice rate app. Maalik bolkar product + rate daalta hai. D
 - APK aur Chrome wala app apna data alag-alag rakhte hain (Backup/Restore se le ja sakte ho).
 
 ## Pending / next
-- Doosri dukaan: apk-factory se licensed APK (URL `.../VOICE-RATE/voice-rate-shop/`, license yes) — phir download page par dikhega. Asli phone par license → naam → Gemini → PIN test baaki.
+- Doosri dukaan: licensed APK bana (13 Dec, apk-factory release v1.0.0-build55, 'VOICE RATE', package com.ankushnewvision.voicerateshop) — download page yahi dikhata hai. Asli phone par install → license → naam → Gemini → PIN test baaki.
 - Ankush ka asli test: Gemini key + Firebase setup (SETUP.md), phir dukaan me Hindi-Marathi mix bolkar 10–20 product. Galat pakde to example bhejna — prompt sudharenge.
 - Asli Gemini API aur asli mic is build me test nahi ho paye (sirf mock test) — pehle din dhyan se dekhna.
 - APK ke liye apk-factory me native voice + TTS bridge (Android SpeechRecognizer + TextToSpeech), agar APK chahiye.
