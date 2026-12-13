@@ -3,7 +3,9 @@
 <head>
 <!--
   VOICE RATE — Ankush Kirana
-  Version: v2.1.4  (13 Dec 2026)
+  Version: v2.2.0  (13 Dec 2026)
+  v2.2.0 — 🖼 आज का भाव poster (सुनहरा, WhatsApp पर), 🔔 दुकान वाले फ़ोन पर "भाव बदला" सूचना + आवाज़,
+           ☁ रोज़ अपने आप Backup — मालिक का अलग गुप्त रास्ता (staff नहीं पढ़ सकता), Backup code से नए फ़ोन में वापस.
   v2.1.4 — दुकान के शोर के लिए: mic में शोर-रोक + पंखे/गाड़ी की धीमी गूँज काटने वाला filter, शोर के हिसाब से
            अपने आप बदलने वाली 'बोलना रुका' पहचान, Gemini को 'पीछे की आवाज़ें छोड़ो', और आवाज़ सिखाने में 'दुकान (शोर)' वाला दूसरा set.
   v2.1.3 — Save के बाद की आवाज़: खरीद रेट डाला तो "खरीदी 90 रुपये", बिक्री डाली तो बिक्री, दोनों तो दोनों बोलेगा.
@@ -208,6 +210,11 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px;pa
 .toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%) translateY(20px);opacity:0;background:var(--silverGrad);color:#1c1e20;font:700 14px var(--sans);
   padding:10px 16px;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.5);transition:.25s;z-index:30;max-width:90%;text-align:center;pointer-events:none}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.rateAlert{position:fixed;left:12px;right:12px;top:12px;z-index:60;padding:12px 14px;border-radius:16px;background:linear-gradient(180deg,#201a08,#0c0a04);border:2px solid #e6c35c;
+  box-shadow:0 8px 30px rgba(0,0,0,.6),0 0 18px rgba(230,195,92,.45);transform:translateY(-140%);transition:transform .35s ease;max-width:560px;margin:0 auto}
+.rateAlert.show{transform:translateY(0)}
+.rateAlert .raT{font:800 16px var(--sans);color:#fff3b8;margin-bottom:4px}
+.rateAlert .raL{font:600 15px var(--sans);color:var(--text);margin-top:3px}.rateAlert s{color:var(--muted);font-weight:500}
 .ver{text-align:center;color:var(--silver4);font-size:11px;letter-spacing:2px;margin:22px 0 6px}
 .switch{position:relative;width:46px;height:26px;flex:none}
 .switch input{opacity:0;width:0;height:0}
@@ -372,7 +379,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
     </div>
   </header>
   <div class="infoBar">
-    <span class="verPill" id="verPill">v2.1.4</span>
+    <span class="verPill" id="verPill">v2.2.0</span>
     <span class="clock" id="clock">--</span>
     <span class="syncPill" id="syncPill">☁ Sync बंद</span>
   </div>
@@ -400,11 +407,12 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
 
   <div class="listHead">
     <h2 class="goldText">आज का भाव</h2>
+    <button class="sortBtn" id="posterBtn" style="display:none">🖼 Poster</button>
     <button class="sortBtn" id="sortBtn">क्रम: अ-ज्ञ ⇅</button>
   </div>
   <input class="search" id="search" type="search" placeholder="🔍  प्रोडक्ट खोजें…" autocomplete="off">
   <div class="list" id="list"></div>
-  <div class="ver" id="ver">VOICE RATE v2.1.4 · Ankush New Vision</div>
+  <div class="ver" id="ver">VOICE RATE v2.2.0 · Ankush New Vision</div>
 </div>
 
 <div class="bottomBar" id="bottomBar">
@@ -413,10 +421,11 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
 
 <div class="modalBg" id="modalBg"><div class="modal" id="modal"></div></div>
 <div class="toast" id="toast"></div>
+<div class="rateAlert" id="rateAlert"></div>
 
 <script>
 'use strict';
-const APP_VERSION = 'v2.1.4';
+const APP_VERSION = 'v2.2.0';
 
 // ===================== CORE-START (parsing + matching, no DOM) =====================
 const HI_NUMS = ['एक','दो','तीन','चार','पांच','छह','सात','आठ','नौ','दस','ग्यारह','बारह','तेरह','चौदह','पंद्रह','सोलह','सत्रह','अठारह','उन्नीस','बीस',
@@ -702,9 +711,9 @@ function tick(){
 tick(); setInterval(tick,15000);
 
 // ---------------- TTS ----------------
-function speak(text){
+function speak(text,force){
   if(window.__speakHook) window.__speakHook(String(text));
-  if(!S.speak) return;
+  if(!S.speak&&!force) return;
   if(IN_APK){ try{ window.ANVAlert.speak(String(text)); return; }catch(e){} }
   if(!('speechSynthesis' in window)) return;
   try{
@@ -749,6 +758,7 @@ function renderList(){
     P=rankProducts(q,P,true).filter(x=>x.score>=.5 || has(x.p.name) || (x.p.aliases||[]).some(has)).map(x=>x.p);
   } else if(S.sort==='recent') P.sort((a,b)=>(b.updated||0)-(a.updated||0));
   else P.sort((a,b)=>a.name.localeCompare(b.name,'hi'));
+  { const pb=$('posterBtn'); if(pb){ pb.style.display=isOwner()?'':'none'; pb.onclick=posterModal; } }
   $('sortBtn').textContent=S.sort==='recent'?'क्रम: नया पहले ⇅':'क्रम: अ-ज्ञ ⇅';
   if(!DB.products.length){
     $('list').innerHTML='<div class="empty">अभी कोई प्रोडक्ट नहीं है।<br>'+(isOwner()?'🎙 माइक दबाकर बोलें: <b class="goldText">"साखर 44, शेंगदाणा 140"</b>':(isStaff()?'मालिक के फ़ोन से रेट आते ही यहाँ दिखेंगे।':'मालिक से रेट डलवाएं।'))+'</div>';
@@ -1598,7 +1608,9 @@ const Sync={
     return await r.json();      // null = अभी कुछ नहीं
   },
   apply(d){
-    DB.products=this.unpack(d&&d.p); save(); this.last=Date.now(); this.setState('live'); renderAll();
+    const before=DB.products, after=this.unpack(d&&d.p);
+    if(isStaff()&&before.length) setTimeout(()=>showRateAlert(rateChanges(before,after)),50);
+    DB.products=after; save(); this.last=Date.now(); this.setState('live'); renderAll();
   },
   listen(){
     if(!this.on()||!isStaff()||!window.EventSource) return;
@@ -1827,6 +1839,134 @@ async function voiceTrainModal(){
   };
   draw();
 }
+// ---------------- 🖼 आज का भाव poster (सिर्फ बिक्री रेट) ----------------
+function todayKey(ts){ return new Date(ts).toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'}); }
+function posterModal(){
+  const P=[...DB.products].sort((a,b)=>a.name.localeCompare(b.name,'hi'));
+  if(!P.length) return toast('पहले कुछ प्रोडक्ट डालें');
+  const today=todayKey(Date.now());
+  const changed=new Set(P.filter(p=>p.updated&&todayKey(p.updated)===today).map(p=>p.id));
+  const sel=new Set(changed.size?changed:P.map(p=>p.id));
+  const draw=()=>{
+    openModal(`<h3 class="goldText">🖼 आज का भाव — Poster</h3>
+      <div class="heardBox" style="font-style:normal">कौन से प्रोडक्ट poster पर हों? (सिर्फ बिक्री रेट छपेगा, खरीद रेट कभी नहीं)</div>
+      <div class="mBtns" style="margin-top:0"><button class="btn ghost" id="pAll">सब (${P.length})</button><button class="btn ghost" id="pToday">आज बदले (${changed.size})</button><button class="btn ghost" id="pNone">कोई नहीं</button></div>
+      <div id="pList" style="max-height:38vh;overflow:auto">${P.map(p=>`<label class="setRow" style="cursor:pointer"><div class="l">${esc(p.name)}<small>₹${fmtRate(p.rate)}${p.unit?' / '+esc(p.unit):''}${changed.has(p.id)?' · आज बदला':''}</small></div><input type="checkbox" data-pid="${p.id}" ${sel.has(p.id)?'checked':''} style="width:22px;height:22px"></label>`).join('')}</div>
+      <div class="mBtns"><button class="btn gold" id="pMake">🖼 Poster बनाएँ (<span id="pN">${sel.size}</span>)</button><button class="btn ghost" id="pClose">✕</button></div>`);
+    $('pClose').onclick=closeModal;
+    $('pList').onchange=e=>{ const c=e.target.closest('[data-pid]'); if(!c) return; c.checked?sel.add(c.dataset.pid):sel.delete(c.dataset.pid); $('pN').textContent=sel.size; };
+    $('pAll').onclick=()=>{ sel.clear(); P.forEach(p=>sel.add(p.id)); draw(); };
+    $('pToday').onclick=()=>{ sel.clear(); changed.forEach(id=>sel.add(id)); draw(); };
+    $('pNone').onclick=()=>{ sel.clear(); draw(); };
+    $('pMake').onclick=async()=>{
+      const list=P.filter(p=>sel.has(p.id)); if(!list.length) return toast('कम से कम 1 प्रोडक्ट चुनें');
+      $('pMake').disabled=true; $('pMake').textContent='बन रहा है…';
+      try{ const blob=await makePoster(list); posterShare(blob,list); }
+      catch(e){ toast('Poster नहीं बना: '+(e&&e.message||e)); $('pMake').disabled=false; }
+    };
+  };
+  draw();
+}
+async function makePoster(list){
+  try{ if(document.fonts&&document.fonts.ready) await document.fonts.ready; }catch(e){}
+  const W=1080, rowH=list.length>24?58:70, top=330, foot=150, H=top+list.length*rowH+foot;
+  const c=document.createElement('canvas'); c.width=W; c.height=H; const g=c.getContext('2d');
+  const SANS="'Noto Sans Devanagari',system-ui,sans-serif", SERIF="'Playfair Display',Georgia,serif", BRAND="'Cinzel',Georgia,serif";
+  // काला lacquer background
+  let bg=g.createLinearGradient(0,0,0,H); bg.addColorStop(0,'#141416'); bg.addColorStop(.5,'#060607'); bg.addColorStop(1,'#121214'); g.fillStyle=bg; g.fillRect(0,0,W,H);
+  const gold=(x0,x1)=>{ const q=g.createLinearGradient(x0,0,x1,0); q.addColorStop(0,'#7a5c14'); q.addColorStop(.25,'#e6c35c'); q.addColorStop(.5,'#fff3b8'); q.addColorStop(.75,'#e6c35c'); q.addColorStop(1,'#7a5c14'); return q; };
+  const silver=(x0,x1)=>{ const q=g.createLinearGradient(x0,0,x1,0); q.addColorStop(0,'#6f7378'); q.addColorStop(.5,'#f4f6f8'); q.addColorStop(1,'#6f7378'); return q; };
+  // gold + silver mirror frame
+  g.lineWidth=10; g.strokeStyle=gold(0,W); g.strokeRect(18,18,W-36,H-36);
+  g.lineWidth=2; g.strokeStyle=silver(0,W); g.strokeRect(38,38,W-76,H-76);
+  // शीर्षक
+  g.textAlign='center'; g.textBaseline='middle';
+  g.fillStyle=silver(200,W-200); g.font=`700 34px ${BRAND}`; g.fillText('ANKUSH KIRANA',W/2,100);
+  g.fillStyle=gold(150,W-150); g.font=`800 92px ${SANS}`; g.fillText('आज का भाव',W/2,190);
+  const d=new Date(); g.fillStyle='#d7dade'; g.font=`500 30px ${SANS}`;
+  g.fillText(d.toLocaleDateString('hi-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Kolkata'}),W/2,262);
+  g.fillStyle=gold(100,W-100); g.fillRect(100,300,W-200,3);
+  // पंक्तियाँ
+  list.forEach((p,i)=>{
+    const y=top+i*rowH+rowH/2;
+    if(i%2===0){ g.fillStyle='rgba(255,255,255,.045)'; g.fillRect(60,y-rowH/2+4,W-120,rowH-8); }
+    g.textAlign='left'; g.fillStyle='#f4f1ea'; g.font=`700 ${rowH>60?38:32}px ${SANS}`;
+    let nm=p.name; while(g.measureText(nm).width>W-520&&nm.length>4) nm=nm.slice(0,-2)+'…';
+    g.fillText(nm,90,y);
+    g.textAlign='right'; let x=W-90;
+    if(p.unit){ g.fillStyle='#b9bdc2'; g.font=`500 ${rowH>60?26:22}px ${SANS}`; const u='/ '+p.unit; g.fillText(u,x,y+4); x-=g.measureText(u).width+12; }
+    g.fillStyle=gold(W-420,W-80); g.font=`800 ${rowH>60?44:38}px ${SERIF}`; g.fillText('₹'+fmtRate(p.rate),x,y);
+  });
+  // नीचे
+  const fy=top+list.length*rowH+40; g.fillStyle=gold(100,W-100); g.fillRect(100,fy,W-200,2);
+  g.textAlign='center'; g.fillStyle='#d7dade'; g.font=`500 28px ${SANS}`; g.fillText('भाव बदल सकते हैं · दुकान पर पूछें',W/2,fy+45);
+  g.fillStyle=silver(300,W-300); g.font=`700 24px ${BRAND}`; g.fillText('ANKUSH NEW VISION',W/2,fy+88);
+  return await new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error('image')),'image/png'));
+}
+function posterText(list){
+  return '*आज का भाव — Ankush Kirana*\n'+new Date().toLocaleDateString('hi-IN',{day:'numeric',month:'long',timeZone:'Asia/Kolkata'})+'\n\n'+list.map(p=>p.name+' — ₹'+fmtRate(p.rate)+(p.unit?' / '+p.unit:'')).join('\n');
+}
+function posterShare(blob,list){
+  const url=URL.createObjectURL(blob), name='aaj-ka-bhav-'+todayKey(Date.now())+'.png';
+  const file=(()=>{ try{ return new File([blob],name,{type:'image/png'}); }catch(e){ return null; } })();
+  const canFile=!!(file&&navigator.canShare&&navigator.canShare({files:[file]}));
+  openModal(`<h3 class="goldText">🖼 Poster तैयार</h3>
+    <img src="${url}" alt="poster" style="width:100%;border-radius:12px;border:1px solid rgba(215,218,222,.25)">
+    <div class="mBtns">${canFile?'<button class="btn gold" id="psShare">📤 WhatsApp पर भेजें</button>':''}<button class="btn ${canFile?'silver':'gold'}" id="psDl">⬇ Photo save करें</button></div>
+    <div class="mBtns"><button class="btn ghost" id="psTxt">💬 सिर्फ लिस्ट (text) WhatsApp पर</button><button class="btn ghost" id="psClose">✕</button></div>
+    ${canFile?'':'<div class="rOld">इस फ़ोन/app से photo सीधे नहीं जाती — Photo save करें, फिर WhatsApp में gallery से भेजें।</div>'}`);
+  if(canFile) $('psShare').onclick=async()=>{ try{ await navigator.share({files:[file],title:'आज का भाव',text:'आज का भाव — Ankush Kirana'}); }catch(e){ if(e&&e.name!=='AbortError') toast('Share नहीं हुआ — Photo save करें'); } };
+  $('psDl').onclick=()=>{ const a=document.createElement('a'); a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove(); toast('⬇ Photo save हो रही है'); };
+  $('psTxt').onclick=()=>window.open('https://wa.me/?text='+encodeURIComponent(posterText(list)),'_blank');
+  $('psClose').onclick=()=>{ closeModal(); setTimeout(()=>URL.revokeObjectURL(url),5000); };
+}
+
+// ---------------- 🔔 दुकान वाले फ़ोन पर "भाव बदला" ----------------
+function rateChanges(oldList,newList){
+  const m=new Map(oldList.map(p=>[p.id,p])); const out=[];
+  newList.forEach(p=>{ const o=m.get(p.id); if(!o) out.push({p,isNew:true}); else if(+o.rate!==+p.rate) out.push({p,old:o.rate}); });
+  return out;
+}
+let alertT=null;
+function showRateAlert(ch){
+  if(!ch.length) return;
+  const el=$('rateAlert'); if(!el) return;
+  const top=ch.slice(0,3);
+  el.innerHTML='<div class="raT">🔔 भाव बदला</div>'+top.map(c=>`<div class="raL"><b>${esc(c.p.name)}</b> — अब ₹${fmtRate(c.p.rate)}${c.p.unit?' / '+esc(c.p.unit):''}${c.old!=null?` <s>₹${fmtRate(c.old)}</s>`:' <span class="badgeNew">NEW</span>'}</div>`).join('')+(ch.length>3?`<div class="raL">और ${ch.length-3} प्रोडक्ट…</div>`:'');
+  el.classList.add('show'); clearTimeout(alertT); alertT=setTimeout(()=>el.classList.remove('show'),12000);
+  el.onclick=()=>el.classList.remove('show');
+  const line=top.map(c=>c.p.name+' का भाव '+(c.old!=null?'बदला':'आया')+', अब '+rateSpeech(c.p.rate)+(c.p.unit?' '+c.p.unit:'')).join('। ')+(ch.length>3?'। और '+(ch.length-3)+' प्रोडक्ट बदले':'');
+  if(S.staffAlertSpeak!==false) speak(line,true);
+  if(IN_APK){ try{ window.ANVAlert.notify('भाव बदला', top.map(c=>c.p.name+' ₹'+fmtRate(c.p.rate)).join(', ')); window.ANVAlert.vibrate('200,100,200'); }catch(e){} }
+  else if(navigator.vibrate){ try{ navigator.vibrate([200,100,200]); }catch(e){} }
+}
+
+// ---------------- ☁ रोज़ का Backup (सिर्फ मालिक का अलग गुप्त रास्ता) ----------------
+const Backup={
+  on(){ return !!(S.dbUrl && isOwner()); },
+  id(){ if(!S.bkId){ S.bkId='bk'+newShopCode().slice(2)+newShopCode().slice(2,8); save(); } return S.bkId; },
+  url(id,db){ return String(db||S.dbUrl).replace(/\/+$/,'')+'/vr/'+encodeURIComponent(id||this.id())+'.json'; },
+  code(){ return 'VRB-'+btoa(JSON.stringify({d:S.dbUrl,b:this.id()})); },
+  parse(t){ const m=String(t||'').match(/VRB-([A-Za-z0-9+/=]+)/); if(!m) return null; try{ const o=JSON.parse(atob(m[1])); if(validDbUrl(o.d)&&o.b&&String(o.b).length>=10) return o; }catch(e){} return null; },
+  data(){ return {app:'VOICE RATE',v:APP_VERSION,t:Date.now(),shop:S.shop||'',products:DB.products.map(p=>({id:p.id,name:p.name,rate:p.rate,buy:p.buy||null,unit:p.unit||'',aliases:p.aliases||[],fix:p.fix||[],created:p.created||0,updated:p.updated||0}))}; },
+  async now(){
+    if(!this.on()) throw new Error('Firebase URL नहीं');
+    if(this.id()===S.shop) throw new Error('गलत backup रास्ता');
+    const r=await fetch(this.url(),{method:'PUT',body:JSON.stringify(this.data())});
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    S.bkLast=Date.now(); save(); return S.bkLast;
+  },
+  async auto(){ if(!this.on()||navigator.onLine===false) return; if(Date.now()-(S.bkLast||0)<20*3600e3) return; try{ await this.now(); }catch(e){} },
+  async fetchCode(o){ const r=await fetch(this.url(o.b,o.d)+'?t='+Date.now(),{cache:'no-store'}); if(!r.ok) throw new Error('HTTP '+r.status); const d=await r.json(); if(!d||!Array.isArray(d.products)) throw new Error('इस code पर कोई backup नहीं'); return d; },
+  restore(o,d){
+    lastAction={type:'batch',snap:snapshot()};
+    DB.products=d.products.filter(p=>p&&p.name&&p.rate>0).map(p=>({id:p.id||uid(),name:String(p.name),rate:+p.rate,buy:num(p.buy)||undefined,unit:p.unit||'',aliases:p.aliases||[],fix:p.fix||[],created:p.created||Date.now(),updated:p.updated||Date.now(),seen:true}));
+    S.dbUrl=o.d; S.bkId=o.b; if(d.shop) S.shop=d.shop; S.device='owner'; S.mode='owner'; S.syncDirty=true; save(); commit(); renderAll();
+    return DB.products.length;
+  }
+};
+setTimeout(()=>Backup.auto(),4000); setInterval(()=>Backup.auto(),3600e3);
+
 function settingsModal(){
   const o=isOwner(), staff=isStaff();
   const syncBlock = staff ? `
@@ -1843,6 +1983,7 @@ function settingsModal(){
    <div class="mBtns"><button class="btn silver" id="stCopy">📋 Copy</button><button class="btn gold" id="stWa">WhatsApp पर भेजें</button></div>`:''}` : '';
   openModal(`<h3 class="goldText">सेटिंग्स</h3>
    <div class="setRow"><div class="l">आवाज़ में जवाब<small>रेट बोलकर बताएगा</small></div><label class="switch"><input type="checkbox" id="sSpeak" ${S.speak?'checked':''}><span></span></label></div>
+   ${isStaff()?`<div class="setRow"><div class="l">🔔 भाव बदले तो बोलकर बताएं<small>मालिक रेट बदले तो ऊपर सूचना + आवाज़</small></div><label class="switch"><input type="checkbox" id="sAlert" ${S.staffAlertSpeak!==false?'checked':''}><span></span></label></div>`:''}
    <div class="setRow"><div class="l">बोलने की स्पीड</div>
      <select id="sVRate" class="btn ghost">${[[.8,'धीमी'],[1,'नॉर्मल'],[1.2,'तेज़']].map(([v,l])=>`<option value="${v}" ${S.voiceRate==v?'selected':''}>${l}</option>`).join('')}</select></div>
    <div class="setRow"><div class="l">🔊 आवाज़ टेस्ट</div><button class="btn silver" id="sTest">सुनें</button></div>
@@ -1862,6 +2003,11 @@ function settingsModal(){
    ${o?`
    <div class="setHead goldText">🔐 और</div>
    <div class="setRow"><div class="l">PIN बदलें</div><button class="btn silver" id="sPin">बदलें</button></div>
+   <div class="setHead goldText">☁ रोज़ का Backup</div>
+   <div class="setRow"><div class="l">अपने आप हर दिन<small>${S.dbUrl?('आखिरी: '+(S.bkLast?esc(ago(S.bkLast)):'अभी नहीं')+' · मालिक का अलग गुप्त रास्ता, दुकान वाला फ़ोन इसे नहीं पढ़ सकता'):'पहले ऊपर Firebase URL जोड़ें'}</small></div><button class="btn gold" id="bkNow" ${S.dbUrl?'':'disabled'}>अभी Backup</button></div>
+   ${S.dbUrl?`<div class="setRow"><div class="l">🔑 Backup code<small>नया फ़ोन लें तो यही code चाहिए — सिर्फ अपने पास रखें, इसमें खरीद रेट भी हैं</small></div><button class="btn silver" id="bkCode">Code देखें</button></div>`:''}
+   <div class="linkBox" id="bkBox" style="display:none"></div>
+   <div class="setRow"><div class="l">↩ Backup code से वापस लाएँ<small>नए फ़ोन में: code paste करें</small></div><button class="btn silver" id="bkRest">वापस लाएँ</button></div>
    <div class="setRow"><div class="l">💾 Backup लें<small>सारे रेट एक फाइल में</small></div><button class="btn gold" id="sExp">Download</button></div>
    <div class="setRow"><div class="l">📂 Backup वापस डालें</div><button class="btn silver" id="sImp">फाइल चुनें</button><input type="file" id="sFile" accept=".json,application/json" style="display:none"></div>
    <div class="setRow"><div class="l">🗑 सारे प्रोडक्ट हटाएं</div><button class="btn danger" id="sClear">हटाएं</button></div>`:''}
@@ -1911,6 +2057,7 @@ function settingsModal(){
   const gc=$('gClear'); if(gc) gc.onclick=()=>{ S.gKey=''; S.gModel=null; S.gModels=null; save(); renderAll(); settingsModal(); toast('key हटा दी'); };
   $('sRace').onchange=e=>{S.gRace=e.target.checked;save()};
   $('sTr').onchange=e=>{S.trOn=e.target.checked;save()};
+  if($('sAlert')) $('sAlert').onchange=e=>{S.staffAlertSpeak=e.target.checked;save()};
   if($('sVx')){ $('sVx').onclick=()=>voiceTrainModal(); $('sVxN').onchange=e=>{S.vxN=+e.target.value;save()}; VX.load().then(()=>{ const c=$('vxCount'); if(c) c.textContent=VX.list.length?(VX.list.length+' उदाहरण तैयार'):'अभी नहीं किया'; }); }
   const sa=$('sAuto'); if(sa) sa.onchange=e=>{S.auto2=e.target.checked;save()};
   if(staff){
@@ -1946,6 +2093,24 @@ function settingsModal(){
       const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
       a.download='voice-rate-backup-'+new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'})+'.json'; a.click();
       setTimeout(()=>URL.revokeObjectURL(a.href),2000); toast('💾 Backup download हुआ');
+    };
+    const bn=$('bkNow'); if(bn) bn.onclick=async()=>{ bn.disabled=true; bn.textContent='…'; try{ await Backup.now(); toast('☁ Backup हो गया'); settingsModal(); }catch(e){ toast('❌ Backup नहीं हुआ: '+(e.message||e)); bn.disabled=false; bn.textContent='अभी Backup'; } };
+    const bc=$('bkCode'); if(bc) bc.onclick=()=>{ const box=$('bkBox'); const code=Backup.code(); box.style.display='block';
+      box.innerHTML=`<div style="word-break:break-all;font:600 12px monospace">${esc(code)}</div><div class="mBtns"><button class="btn gold" id="bkCopy">📋 Copy</button><button class="btn silver" id="bkWa">WhatsApp (सिर्फ अपने नंबर पर)</button></div>`;
+      $('bkCopy').onclick=async()=>{ try{ await navigator.clipboard.writeText(code); toast('📋 code copy हुआ'); }catch(e){ toast('code को दबाकर रखें और copy करें'); } };
+      $('bkWa').onclick=()=>window.open('https://wa.me/?text='+encodeURIComponent('VOICE RATE backup code (किसी को न दें):\n'+code),'_blank'); };
+    $('bkRest').onclick=()=>{
+      openModal(`<h3 class="goldText">↩ Backup से वापस लाएँ</h3><div class="field"><label>Backup code</label><input id="bkIn" placeholder="VRB-…" autocomplete="off"></div>
+        <div class="rOld" id="bkMsg"></div><div class="mBtns"><button class="btn gold" id="bkGo">देखें</button><button class="btn ghost" id="bkX">✕</button></div>`);
+      $('bkX').onclick=closeModal;
+      $('bkGo').onclick=async()=>{
+        const o=Backup.parse($('bkIn').value); if(!o){ $('bkMsg').textContent='❌ code सही नहीं'; return; }
+        $('bkMsg').textContent='… ढूँढ रहा है';
+        try{ const d=await Backup.fetchCode(o);
+          $('bkMsg').innerHTML='✔ '+d.products.length+' प्रोडक्ट मिले · '+esc(ago(d.t))+' का backup. इस फ़ोन के अभी के रेट हट जाएँगे।';
+          $('bkGo').textContent='✔ वापस लाएँ'; $('bkGo').onclick=()=>{ const n=Backup.restore(o,d); closeModal(); Sync.start(); toast('✔ '+n+' प्रोडक्ट वापस आए'); };
+        }catch(e){ $('bkMsg').textContent='❌ '+(e.message||e); }
+      };
     };
     $('sImp').onclick=()=>$('sFile').click();
     $('sFile').onchange=e=>{
@@ -2027,7 +2192,7 @@ $('result').onclick=e=>{
   setTimeout(()=>{ const sp=$('splash'); sp.classList.add('hide'); setTimeout(()=>sp.remove(),600); },900);
 })();
 if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
-window.__VR={setSpeakHook:f=>{window.__speakHook=f},VX,vxSentences,gemListen,runAI,DB,handleSpeech,handleAI,renderAll,Sync,resolveProduct,scoreModel,parseJsonLoose,openConfirm};
+window.__VR={posterModal,makePoster,posterText,Backup,showRateAlert,rateChanges,setSpeakHook:f=>{window.__speakHook=f},VX,vxSentences,gemListen,runAI,DB,handleSpeech,handleAI,renderAll,Sync,resolveProduct,scoreModel,parseJsonLoose,openConfirm};
 })(); }
 </script>
 </body>
