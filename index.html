@@ -3,7 +3,8 @@
 <head>
 <!--
   VOICE RATE — Ankush Kirana
-  Version: v2.1.0  (13 Dec 2026)
+  Version: v2.1.1  (13 Dec 2026)
+  v2.1.1 — सिर्फ खरीद रेट बोलें ("गाय छाप खरीदी 418") तो सिर्फ खरीद रेट बदलेगा, बिक्री रेट वैसा ही रहेगा.
   v2.1.0 — 🎙 मेरी आवाज़ सिखाएँ: एक बार 9 वाक्य पढ़ें; हर बार उनमें से 2 recording + सही text Gemini को
            उदाहरण के तौर पर जाते हैं (आपकी आवाज़, अंक और साइज़ बोलने का ढंग). Settings से दोबारा/हटाएँ.
   v2.0.11 — 🧠 याद भी साइज़ जाँचेगी: "मुरली तेल 5 लीटर" कभी "15 किलो" पर नहीं; पुरानी गलत यादें खुलते ही हटती हैं;
@@ -360,7 +361,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
     </div>
   </header>
   <div class="infoBar">
-    <span class="verPill" id="verPill">v2.1.0</span>
+    <span class="verPill" id="verPill">v2.1.1</span>
     <span class="clock" id="clock">--</span>
     <span class="syncPill" id="syncPill">☁ Sync बंद</span>
   </div>
@@ -392,7 +393,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
   </div>
   <input class="search" id="search" type="search" placeholder="🔍  प्रोडक्ट खोजें…" autocomplete="off">
   <div class="list" id="list"></div>
-  <div class="ver" id="ver">VOICE RATE v2.1.0 · Ankush New Vision</div>
+  <div class="ver" id="ver">VOICE RATE v2.1.1 · Ankush New Vision</div>
 </div>
 
 <div class="bottomBar" id="bottomBar">
@@ -404,7 +405,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
 
 <script>
 'use strict';
-const APP_VERSION = 'v2.1.0';
+const APP_VERSION = 'v2.1.1';
 
 // ===================== CORE-START (parsing + matching, no DOM) =====================
 const HI_NUMS = ['एक','दो','तीन','चार','पांच','छह','सात','आठ','नौ','दस','ग्यारह','बारह','तेरह','चौदह','पंद्रह','सोलह','सत्रह','अठारह','उन्नीस','बीस',
@@ -948,7 +949,8 @@ For each product:
 - name: the product name in Devanagari, written the way a shop writes it, keeping brand and pack-size words (e.g. "फॉर्च्यून तेल", "पारले जी 100 ग्राम"). Write what he said; do not translate it.
 - match: if it is the same item as one in KNOWN PRODUCTS below (even if said in another language or spelling, e.g. साखर = शक्कर = sugar, शेंगदाणा = मूंगफली, तांदूळ = चावल), copy that known name exactly as written in the list; otherwise "".
 - sell: the selling rate as a number. If only one rate is said for an item, it is the selling rate.
-- buy: the purchase (cost) rate as a number ONLY if he clearly says खरीद / खरेदी / परचेस / purchase / लेने का / घेण्याचा; otherwise null.
+- buy: the purchase (cost) rate as a number ONLY if he clearly says खरीद / खरीदी / खरेदी / परचेस / purchase / लेने का / घेण्याचा / खरेदी भाव; otherwise null.
+- If he says ONLY a purchase rate for an item (e.g. "गाय छाप खरीदी 418"), then buy = that number and sell = null. Never copy the purchase rate into sell.
 - PACK SIZE IS PART OF THE PRODUCT: "मुरली तेल 5 लीटर", "मुरली तेल 15 किलो", "मुरली तेल 1 लिटर" and "मुरली तेल 500 ml" are DIFFERENT products. Keep the size in name exactly as spoken (number + लीटर/किलो/ग्राम/ml; words like पाव किलो, अर्धा किलो, दीड किलो as said; never convert 1000 ग्राम to 1 किलो or the other way). Listen carefully to the number before लीटर/किलो (5 vs 15, पाच vs पंधरा). In match, only pick a known product whose size is the SAME; if the size differs or the known name has no size, match = "".
 - unit: what the rate is per — one of किलो, लीटर, पैकेट, नग, ग्राम, दर्जन, बोरी, डिब्बा, बोतल, बॉक्स — or "" if not said. "45 रुपये किलो" or "1 किलो 45" → किलो. A pack size such as "500 ग्राम" is part of the name, not the unit.
 ${NUM_HELP}
@@ -1269,7 +1271,18 @@ function handleAI(r,mode){
     const after=heardT.slice(i+it.name.length).match(/^\s*((?:\d+\/\d+|\d+(?:\.\d+)?|पाव|अर्धा|अर्धी|आधा|आधी|पाऊण|पाउण|पौना|पौन|डेढ़|डेढ|दीड|सवा|अडीच|ढाई)\s*[^\s\d,]+)/);
     if(after&&sizeOf(after[1])&&sizeOf(after[1]).txt.length>=after[1].trim().length-1) it.name=it.name+' '+sizeOf(after[1]).txt;
   });
-  if(mode==='set' && isOwner() && items.some(x=>x.sell)){
+  // सिर्फ खरीद रेट बोला → बिक्री रेट को मत छुओ
+  const BUYW=/खरीदी|खरीद|खरेदी|खरेदि|परचेस|पर्चेस|purchase|घेण्याचा|घेतला|लेने का|लिया/i, SELLW=/बिक्री|विक्री|विकी|सेल|sale|selling|बेचने|देण्याचा/i;
+  items.forEach((it,k)=>{
+    if(it.sell&&it.buy&&+it.sell===+it.buy){ it.sell=null; return; }       // दोनों एक ही अंक = सिर्फ खरीद बोली थी
+    if(it.sell&&!it.buy&&it.name){
+      const i=heardT.indexOf(it.name); if(i<0) return;
+      const nxt=items.slice(k+1).map(x=>heardT.indexOf(x.name,i+1)).filter(x=>x>i);
+      const seg=heardT.slice(i,nxt.length?Math.min(...nxt):undefined);
+      if(BUYW.test(seg)&&!SELLW.test(seg)){ it.buy=it.sell; it.sell=null; }
+    }
+  });
+  if(mode==='set' && isOwner() && items.some(x=>x.sell||x.buy)){
     const rows=[];
     items.forEach(it=>{
       const p=resolveProduct(it,false);
@@ -1303,7 +1316,7 @@ function openConfirm(heard,rows){
   const bigJump=rows.find(r=>{ const p=r.pid?findById(r.pid):null; return p&&r.sell&&p.rate&&Math.abs(r.sell-p.rate)/p.rate>0.35; });
   const sizeQ=rows.find(r=>!r.pid&&DB.products.some(x=>baseName(x.name)===baseName(r.name)));
   if(bigJump||sizeQ){ const b=$('cAuto'); if(b){ b.style.display='block'; b.style.color='#ff9b9b'; b.textContent=bigJump?'⚠ "'+findById(bigJump.pid).name+'" का रेट बहुत बदल रहा है — सही है तो ✔ दबाएं, गलत प्रोडक्ट हो तो ऊपर से बदलें':'⚠ "'+sizeQ.name+'" नया साइज़ है — सही है तो ✔ दबाएं'; } return; }
-  if(S.auto2!==false && rows.length && rows.every(r=>r.sell && (r.pid || String(r.name||'').trim()))){
+  if(S.auto2!==false && rows.length && rows.every(r=>(r.sell || (r.buy&&r.pid)) && (r.pid || String(r.name||'').trim()))){
     autoLeft=2; const b=$('cAuto'); if(b){ b.style.display='block'; b.textContent='⏱ 2 सेकंड में अपने आप Save… बदलना हो तो कहीं भी छुएं'; }
     autoT=setInterval(()=>{
       autoLeft--;
@@ -1325,6 +1338,7 @@ function rowDiff(row){
   return said+fx+rowDiff0(row,p);
 }
 function rowDiff0(row,p){
+  if(p&&!row.sell&&row.buy) return 'सिर्फ खरीद रेट: '+(p.buy?'<s>₹'+fmtRate(p.buy)+'</s> → ':'')+'<b>₹'+fmtRate(row.buy)+'</b> · बिक्री ₹'+fmtRate(p.rate)+' वही रहेगा';
   if(!p) return '<span class="rTag new" style="margin:0">नया जुड़ेगा</span>';
   if(row.sell && +row.sell===+p.rate) return 'रेट वही है: <b>₹'+fmtRate(p.rate)+'</b>';
   return 'पुराना <s>₹'+fmtRate(p.rate)+'</s> → नया <b>₹'+(row.sell?fmtRate(row.sell):'?')+'</b>';
@@ -1456,7 +1470,7 @@ function drawConfirm(){
         <div class="cTop"><select data-f="pid">${candOptions(row)}</select><button class="cDel" data-del="${i}" aria-label="हटाएं">✕</button></div>
         <div class="cGrid">
           <div class="full"><label>प्रोडक्ट का नाम</label><input data-f="name" value="${esc(p?p.name:row.name)}" ${p?'disabled':''}></div>
-          <div><label>बिक्री रेट ₹</label><input data-f="sell" type="number" inputmode="decimal" step="0.01" value="${row.sell??''}" class="${row.sell?'':'need'}" placeholder="रेट"></div>
+          <div><label>बिक्री रेट ₹</label><input data-f="sell" type="number" inputmode="decimal" step="0.01" value="${row.sell??''}" class="${(row.sell||(row.buy&&row.pid))?'':'need'}" placeholder="${(row.buy&&row.pid&&p)?'वही ₹'+fmtRate(p.rate):'रेट'}"></div>
           <div><label>खरीद रेट ₹</label><input data-f="buy" type="number" inputmode="decimal" step="0.01" value="${row.buy??(p&&p.buy?p.buy:'')}" placeholder="—"></div>
           <div><label>यूनिट</label><select data-f="unit">${UNITS.map(u=>`<option value="${u}" ${u===(row.unit||(p?p.unit:'')||'')?'selected':''}>${u||'—'}</option>`).join('')}</select></div>
         </div>
@@ -1474,7 +1488,7 @@ function drawConfirm(){
     const el=e.target, card=el.closest('.cRow'); if(!card) return;
     const row=P.rows[+card.dataset.i], f=el.dataset.f;
     if(f==='name') row.name=el.value;
-    else if(f==='sell'){ row.sell=num(el.value); el.classList.toggle('need',!row.sell); card.querySelector('.cDiff').innerHTML=rowDiff(row); }
+    else if(f==='sell'){ row.sell=num(el.value); el.classList.toggle('need',!row.sell&&!(row.buy&&row.pid)); card.querySelector('.cDiff').innerHTML=rowDiff(row); }
     else if(f==='buy') row.buy=num(el.value);
     else if(f==='unit') row.unit=el.value;
   };
@@ -1488,7 +1502,7 @@ function drawConfirm(){
   $('cAgain').onclick=()=>{ stopAuto(); pending=null; delete $('modal').dataset.lock; closeModal(); setTimeout(()=>$('micBtn').click(),250); };
   $('cSave').onclick=()=>{
     box.querySelectorAll('input[data-f="name"]:not([disabled])').forEach(trFinish);
-    const bad=P.rows.findIndex(r=>!r.sell || (!r.pid && !String(r.name||'').trim()));
+    const bad=P.rows.findIndex(r=>(!r.sell && !(r.buy&&r.pid)) || (!r.pid && !String(r.name||'').trim()));
     if(bad>=0){ toast('लाल वाले डिब्बे में रेट/नाम डालें या ✕ से हटाएं'); return; }
     stopAuto(); const rows=P.rows; pending=null; delete $('modal').dataset.lock; closeModal();
     saveRows(rows,P.heard);
@@ -1502,8 +1516,9 @@ function saveRows(rows,heard){
       const k=rawKey(row.name); p=DB.products.find(x=>rawKey(x.name)===k);
     }
     if(p){
-      const old=p.rate; setRate(p,row.sell,row.unit);
-      if(row.buy) p.buy=row.buy;
+      const old=p.rate;
+      if(row.sell) setRate(p,row.sell,row.unit);          // बिक्री रेट सिर्फ तभी जब बोला/लिखा हो
+      if(row.buy) p.buy=row.buy;                            // खरीद रेट अलग खाने में
       if(row.aiName && rawKey(row.aiName)!==rawKey(p.name)) addFix(p,row.aiName);   // गलत सुना → अगली बार हूबहू वही सुने तो यही
       done.push({p,old,isNew:false});
     } else {
