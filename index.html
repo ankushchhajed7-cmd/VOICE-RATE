@@ -3,7 +3,9 @@
 <head>
 <!--
   VOICE RATE — Ankush Kirana
-  Version: v2.4.3  (16 Dec 2026)
+  Version: v2.4.4  (16 Dec 2026)
+  v2.4.4 — मुख्य नाम (brand) भी पहचान: "मेलोडी चॉकलेट" अब कभी "लंदन डेयरी चॉकलेट" / "माई पान चॉकलेट" से नहीं जुड़ता. सिर्फ़ चॉकलेट/बिस्किट/तेल/साबण
+           जैसा साझा शब्द मिलान नहीं; Gemini गलत जोड़े तब भी app रोकता है, नया प्रोडक्ट मानकर ✔ माँगता है; पुरानी गलत याद अपने आप हटती है.
   v2.4.3 — Google पर भीड़ (Gemini 503 / UNAVAILABLE / high demand) में अपने आप 2, 4, 7 सेकंड रुककर फिर कोशिश: पहले वही model, फिर lite और
            key में मौजूद दूसरे Gemini models; कुल 50 सेकंड तक, इंतज़ार में 'भीड़ — फिर कोशिश' दिखता है, सब fail हों तभी message.
   v2.4.2 — हर आइटम की पहचान एक ही नियम से: साइज़ (किलो/ग्राम/लीटर/ml), बिना इकाई अंक (5 वाला/₹10/12 नग), पैक (पेटी/पैकेट/बोतल/डब्बा/पाउच…),
@@ -395,7 +397,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
     </div>
   </header>
   <div class="infoBar">
-    <span class="verPill" id="verPill">v2.4.3</span>
+    <span class="verPill" id="verPill">v2.4.4</span>
     <span class="clock" id="clock">--</span>
     <span class="syncPill" id="syncPill">☁ Sync बंद</span>
   </div>
@@ -429,7 +431,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
   </div>
   <input class="search" id="search" type="search" placeholder="🔍  प्रोडक्ट खोजें…" autocomplete="off">
   <div class="list" id="list"></div>
-  <div class="ver" id="ver">VOICE RATE v2.4.3 · Ankush New Vision</div>
+  <div class="ver" id="ver">VOICE RATE v2.4.4 · Ankush New Vision</div>
 </div>
 
 <div class="bottomBar" id="bottomBar">
@@ -442,7 +444,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
 
 <script>
 'use strict';
-const APP_VERSION = 'v2.4.3';
+const APP_VERSION = 'v2.4.4';
 
 // ===================== CORE-START (parsing + matching, no DOM) =====================
 const HI_NUMS = ['एक','दो','तीन','चार','पांच','छह','सात','आठ','नौ','दस','ग्यारह','बारह','तेरह','चौदह','पंद्रह','सोलह','सत्रह','अठारह','उन्नीस','बीस',
@@ -833,9 +835,10 @@ function addAlias(p,heard){
   p.aliases=p.aliases||[]; if(!p.aliases.some(a=>rawKey(a)===h)) p.aliases.push(String(heard).trim());
 }
 // गलत सुना हुआ पूरा नाम → यह प्रोडक्ट (सिर्फ हूबहू मिलान; किसी असली प्रोडक्ट के नाम/दूसरे नाम से टकराए तो नहीं)
-function addFix(p,heard){
+function addFix(p,heard,user){
   const h=rawKey(heard); if(!h||rawKey(p.name)===h) return false;
   if(typeof sizeOk==='function' && !sizeOk(heard,p)) return false;   // अलग साइज़ वाली याद कभी नहीं
+  if(!user && typeof brandClash==='function' && brandClash(heard,p.name)) return false;   // अलग brand ("मेलोडी" ≠ "लंदन डेयरी") की याद नहीं
   if(DB.products.some(x=>x!==p&&(rawKey(x.name)===h||(x.aliases||[]).some(a=>rawKey(a)===h)))) return false;
   DB.products.forEach(x=>{ if(x!==p&&x.fix) x.fix=x.fix.filter(f=>rawKey(f)!==h); });
   p.fix=p.fix||[]; if(!p.fix.some(f=>rawKey(f)===h)) p.fix.push(String(heard).trim());
@@ -1007,6 +1010,7 @@ For each product:
 - If he says ONLY a purchase rate for an item (e.g. "गाय छाप खरीदी 418"), then buy = that number and sell = null. Never copy the purchase rate into sell.
 - PACK TYPE AND SIZE WORDS ARE PART OF THE PRODUCT: पेटी/बॉक्स, पैकेट/पुडा, बोतल, डब्बा/जार, पाउच, दर्जन, नग/पीस, बोरी, and बड़ा/छोटा/मोठा/लहान/मीडियम/जंबो. "X पेटी" and "X पैकेट", or "X बड़ा" and "X छोटा", are DIFFERENT products; keep these words in name as said and match only the same one. Multi-packs like "2×500 ग्राम" or "12 नग पेटी" stay exactly as said.
 - VARIANT NUMBERS ARE PART OF THE PRODUCT: a number without a unit that tells which pack/price variant it is ("गुड डे बिस्किट 5 वाला पेटी", "10 वाला", "₹20 वाला पैकेट", "50 रुपये वाली बॉटल") must stay in name exactly as said; "5 वाला" and "10 वाला" are DIFFERENT products. Only match a known product with the SAME variant number. Do not confuse this variant number with the rate he says after it.
+- BRAND IS PART OF THE PRODUCT: a different brand/main name is a DIFFERENT product even when the category word is the same. "मेलोडी चॉकलेट" is NOT "लंदन डेयरी चॉकलेट" and NOT "माई पान चॉकलेट"; "पारले जी बिस्किट" is NOT "गुड डे बिस्किट"; "फॉर्च्यून तेल" is NOT "मुरली तेल". Never match on a shared word like चॉकलेट / बिस्किट / तेल / साबुन / शैम्पू alone, and never because the rate is the same. If no known product has the same brand, match = "".
 - PACK SIZE IS PART OF THE PRODUCT: "मुरली तेल 5 लीटर", "मुरली तेल 15 किलो", "मुरली तेल 1 लिटर" and "मुरली तेल 500 ml" are DIFFERENT products. Keep the size in name exactly as spoken (number + लीटर/किलो/ग्राम/ml; words like पाव किलो, अर्धा किलो, दीड किलो as said; never convert 1000 ग्राम to 1 किलो or the other way). Listen carefully to the number before लीटर/किलो (5 vs 15, पाच vs पंधरा). In match, only pick a known product whose size is the SAME; if the size differs or the known name has no size, match = "".
 - unit: what the rate is per — one of किलो, लीटर, पैकेट, नग, ग्राम, दर्जन, बोरी, डिब्बा, बोतल, बॉक्स — or "" if not said. "45 रुपये किलो" or "1 किलो 45" → किलो. A pack size such as "500 ग्राम" is part of the name, not the unit.
 ${NUM_HELP}
@@ -1270,6 +1274,45 @@ function sizeOk(heard,p){
   return true;
 }
 function baseName(name){ return sig(name).core; }
+// ---------- मुख्य नाम (brand) — "मेलोडी चॉकलेट" कभी "लंदन डेयरी चॉकलेट" / "माई पान चॉकलेट" से नहीं ----------
+// एक ही चीज़ के दूसरी भाषा वाले शब्द (मराठी/हिंदी/English) — इन्हें एक ही शब्द माना जाता है
+const SYN_GROUPS=[['साखर','शक्कर','चीनी','sugar'],['शेंगदाणा','शेंगदाणे','शेंगदाना','मूंगफली','मुंगफली','groundnut','peanut'],['तांदूळ','तांदुळ','चावल','rice'],
+  ['गहू','गेहूं','गेहूँ','गेहु','wheat'],['डाळ','दाल','dal'],['हरभरा','चना','चणा'],['तूर','तुर','तुवर','अरहर'],['मीठ','नमक','salt'],['गूळ','गुळ','गुड़'],
+  ['कांदा','प्याज','onion'],['बटाटा','आलू','potato'],['पोहे','पोहा','poha'],['रवा','सूजी','सुजी','rava'],['हळद','हल्दी','turmeric'],['मिरची','मिर्ची','मिर्च','mirchi','chilli'],
+  ['जिरे','जीरा','jeera'],['मोहरी','राई','सरसों','सरसो','mustard'],['धणे','धनिया','dhaniya'],['साबण','साबुन','soap'],['खोबरे','खोबरं','नारियल','coconut'],
+  ['तेल','oil','ऑइल','ऑईल','ऑयल','आइल'],['चहा','चाय','tea'],['बिस्किट','बिस्कीट','बिस्कुट','biscuit','biscuits'],['चॉकलेट','चोकलेट','चाकलेट','chocolate'],['पीठ','आटा','atta'],['तूप','घी','ghee'],['दूध','milk']];
+const SYN=new Map(); SYN_GROUPS.forEach(g=>g.forEach(w=>SYN.set(w.toLowerCase(),'§'+g[0])));
+// सिर्फ़ ये शब्द बोले (बिना brand) तो किसी brand वाले प्रोडक्ट से अपने आप नहीं जोड़ना
+const GEN_W=new Set(['चॉकलेट','बिस्किट','तेल','साबण','शैम्पू','शाम्पू','क्रीम','पावडर','पाउडर','नमकीन','चिप्स','चहा','कॉफी','कॉफ़ी','टूथपेस्ट','पेस्ट','नूडल्स','सॉस','जैम','केक','मसाला','अगरबत्ती','डिटर्जेंट','टॉफी','गोली','लोशन','तूप','दूध','दही','ब्रेड','कुरकुरे','वेफर','वेफर्स','कोल्ड्रिंक','ड्रिंक','juice','ज्यूस','जूस','बाम','पीठ','डाळ','शेव','फरसाण']
+  .map(w=>SYN.get(w.toLowerCase())||w.toLowerCase()));
+const WFILL=/^(का|की|के|चा|ची|चे|च्या|वाला|वाली|वाले|और|आणि|व|the|and|of)$/i;
+function nameWords(name){
+  return sig(name).core.split(' ').filter(w=>w&&!WFILL.test(w)).map(w=>{ const k=SYN.get(w.toLowerCase()); return k?{k,syn:1}:{k:phoKey(w)||w,syn:0,gen:GEN_W.has(w.toLowerCase())}; })
+    .map(o=>(o.syn&&GEN_W.has(o.k))?Object.assign(o,{gen:1}):o).filter(o=>o.k);
+}
+function wordSame(a,b){
+  if(a.k===b.k) return true;
+  if(a.syn||b.syn) return false;
+  const m=Math.max(a.k.length,b.k.length); if(m<=4) return false;   // छोटे शब्द (milk/silk) हूबहू ही
+  return 1-lev(a.k,b.k)/m>=.75;
+}
+// true = अलग प्रोडक्ट (एक शब्द साझा, पर दोनों में अपना-अपना अलग मुख्य शब्द) या सिर्फ़ "चॉकलेट" जैसा आम शब्द बोला
+// strong (पुरानी याद साफ़ करने में): सिर्फ़ आम शब्द (चॉकलेट/तेल…) साझा हो तभी; बाकी मिलान में: brand साझा हो पर अलग शब्द भी हो तो भी रोको
+function brandClash(heard,cand,strong){
+  if(!heard||!cand||rawKey(heard)===rawKey(cand)) return false;
+  const H=nameWords(heard), C=nameWords(cand);
+  if(!H.length||!C.length) return false;
+  const unH=H.filter(x=>!C.some(y=>wordSame(x,y))), unC=C.filter(y=>!H.some(x=>wordSame(x,y)));
+  if(!unH.length&&!unC.length) return false;
+  const a=phoKey(sig(heard).core).replace(/ /g,''), b=phoKey(sig(cand).core).replace(/ /g,'');
+  if(a&&b&&a.length>=5&&1-lev(a,b)/Math.max(a.length,b.length)>=.85) return false;   // सिर्फ़ लिखावट अलग ("पारलेजी" = "पारले जी")
+  const shared=H.length-unH.length, sharedNG=H.filter(x=>!x.gen&&C.some(y=>wordSame(x,y))).length;
+  if(shared&&unH.length&&unC.length&&(!strong||(!sharedNG&&unH.some(x=>!x.gen)&&unC.some(y=>!y.gen)))) return true;
+  if(!unH.length&&unC.length&&H.every(x=>x.gen)) return true;
+  if(!shared&&unH.some(x=>!x.gen)&&C.filter(y=>!y.gen).length>=2) return true;   // कोई शब्द साझा नहीं और प्रोडक्ट का brand दो शब्दों का ("मेलोडी" ≠ "लंदन डेयरी चॉकलेट")
+  return false;
+}
+function nameOk(heard,p){ return !brandClash(heard,p.name); }
 // match: पहले AI का बताया नाम, फिर हमारी अपनी sound-matching
 function resolveProduct(it,ask){
   const byName=n=>{ const k=rawKey(n); return DB.products.find(p=>rawKey(p.name)===k) || DB.products.find(p=>(p.aliases||[]).some(a=>rawKey(a)===k)); };
@@ -1279,7 +1322,8 @@ function resolveProduct(it,ask){
   let p=null;
   if(it.name) p=byName(it.name);                       // जो सुना वह किसी प्रोडक्ट का असली नाम है → वही
   if(!p && it.name){ p=ok(byFix(it.name)); if(p) it.fixed=it.name; }   // याद किया सुधार (हूबहू) — साइज़ अलग हो तो नहीं
-  if(!p && it.match) p=ok(byName(it.match));          // AI का मिलान — साइज़ अलग हो तो नहीं
+  if(!p && it.match){ const m=ok(byName(it.match));    // AI का मिलान — साइज़ या मुख्य नाम (brand) अलग हो तो नहीं
+    if(m && it.name && !nameOk(it.name,m)) it.rejected=m.name; else p=m; }
   if(!p && H){                                         // वही मूल नाम + वही पहचान, लिखावट अलग ("₹10 वाला" = "10 रुपये वाला", kg = किलो)
     const h=sig(H);
     if(h.core&&(h.z||h.nums||h.pack||h.adj)) p=DB.products.find(x=>sig(x.name).core===h.core&&sizeOk(H,x)&&sizeOk(x.name,x)&&(()=>{ const q=sig(x.name); return q.nums===h.nums&&q.pack===h.pack&&q.adj===h.adj&&(!!q.z===!!h.z); })())||null;
@@ -1289,7 +1333,7 @@ function resolveProduct(it,ask){
     p=DB.products.find(x=>{ const z=sizeOf(x.name); return z&&baseName(x.name)===b&&z.dim===hz.dim&&Math.abs(z.q-hz.q)<1e-6; })||null;
   }
   if(!p && (it.name||it.match)){
-    const r=rankProducts(it.name||it.match,DB.products.filter(x=>sizeOk(H,x)),!!ask)[0];
+    const r=rankProducts(it.name||it.match,DB.products.filter(x=>sizeOk(H,x)&&nameOk(H,x)),!!ask)[0];
     if(r && r.score>=(ask?ASK_THRESHOLD:SET_THRESHOLD)) p=r.p;
   }
   return p;
@@ -1437,7 +1481,7 @@ function handleAI(r,mode){
     const rows=[];
     items.forEach(it=>{
       const p=resolveProduct(it,false);
-      const row={name:it.name||it.match,aiName:it.name||it.match,fixFrom:it.fixed||'',sell:it.sell,buy:it.buy,unit:it.unit||'',pid:p?p.id:''};
+      const row={name:it.name||it.match,aiName:it.name||it.match,fixFrom:it.fixed||'',notOf:(!p&&it.rejected)||'',sell:it.sell,buy:it.buy,unit:it.unit||'',pid:p?p.id:''};
       const dup=row.pid?rows.findIndex(x=>x.pid===row.pid):-1;      // एक ही प्रोडक्ट दो बार → आखिरी वाला
       if(dup>=0) rows[dup]=row; else rows.push(row);
     });
@@ -1471,6 +1515,8 @@ function openConfirm(heard,rows){
   // बोलने के 2 सेकंड बाद अपने आप Save (सब ठीक हो तो); छूने पर रुक जाता है
   const bigJump=rows.find(r=>{ const p=r.pid?findById(r.pid):null; return p&&r.sell&&p.rate&&Math.abs(r.sell-p.rate)/p.rate>0.35; });
   const sizeQ=rows.find(r=>!r.pid&&DB.products.some(x=>baseName(x.name)===baseName(r.name)||(coreName(x.name)&&coreName(x.name)===coreName(r.name))));
+  const brQ=rows.find(r=>!r.pid&&r.notOf);
+  if(brQ&&!bigJump&&!sizeQ){ const b=$('cAuto'); if(b){ b.style.display='block'; b.style.color='#ff9b9b'; b.textContent='⚠ "'+brQ.name+'" नया प्रोडक्ट माना — "'+brQ.notOf+'" से अलग है। सही है तो ✔ Save दबाएं'; } return; }
   if(bigJump||sizeQ){ const b=$('cAuto'); if(b){ b.style.display='block'; b.style.color='#ff9b9b'; b.textContent=bigJump?'⚠ "'+findById(bigJump.pid).name+'" का रेट बहुत बदल रहा है — सही है तो ✔ दबाएं, गलत प्रोडक्ट हो तो ऊपर से बदलें':'⚠ "'+sizeQ.name+'" नया साइज़ है — सही है तो ✔ दबाएं'; } return; }
   if(S.auto2!==false && rows.length && rows.every(r=>(r.sell || (r.buy&&r.pid)) && (r.pid || String(r.name||'').trim()))){
     autoLeft=2; const b=$('cAuto'); if(b){ b.style.display='block'; b.textContent='⏱ 2 सेकंड में अपने आप Save… बदलना हो तो कहीं भी छुएं'; }
@@ -1596,7 +1642,9 @@ function trFinish(inp){
 // v2.0.7: पुराने "दूसरे नाम" (ज़्यादातर गलत सुने नाम) अब सिर्फ हूबहू मिलान में — ताकि "मुरली" कभी "ओम मुरलीची" वाले प्रोडक्ट से न जुड़े
 function fixClean(){
   if(!isOwner()) return; let n=0;
-  DB.products.forEach(p=>{ if(!p.fix||!p.fix.length) return; const keep=p.fix.filter(f=>sizeOk(f,p)&&!DB.products.some(x=>x!==p&&rawKey(x.name)===rawKey(f))); n+=p.fix.length-keep.length; p.fix=keep; });
+  DB.products.forEach(p=>{ if(!p.fix||!p.fix.length) return; const user=f=>(p.fixU||[]).some(u=>rawKey(u)===rawKey(f));
+    const keep=p.fix.filter(f=>sizeOk(f,p)&&(user(f)||!brandClash(f,p.name,true))&&!DB.products.some(x=>x!==p&&rawKey(x.name)===rawKey(f))); n+=p.fix.length-keep.length; p.fix=keep; });
+  DB.products.forEach(p=>{ if(!p.aliases||!p.aliases.length) return; const keep=p.aliases.filter(a=>!brandClash(a,p.name,true)); n+=p.aliases.length-keep.length; p.aliases=keep; });
   if(n){ commit(); }
   return n;
 }
@@ -1651,7 +1699,7 @@ function drawConfirm(){
   box.onchange=e=>{
     const el=e.target, card=el.closest('.cRow'); if(!card||el.dataset.f!=='pid') return;
     const row=P.rows[+card.dataset.i];
-    row.pid=el.value; drawConfirm();
+    row.pid=el.value; row.userPick=!!el.value; drawConfirm();
   };
   box.onclick=e=>{ const d=e.target.closest('[data-del]'); if(!d) return; P.rows.splice(+d.dataset.del,1); drawConfirm(); };
   $('cCancel').onclick=()=>{ stopAuto(); pending=null; delete $('modal').dataset.lock; closeModal(); toast('रद्द किया — कुछ नहीं बदला'); };
@@ -1675,7 +1723,10 @@ function saveRows(rows,heard){
       const old=p.rate;
       if(row.sell) setRate(p,row.sell,row.unit);          // बिक्री रेट सिर्फ तभी जब बोला/लिखा हो
       if(row.buy) p.buy=row.buy;                            // खरीद रेट अलग खाने में
-      if(row.aiName && rawKey(row.aiName)!==rawKey(p.name)) addFix(p,row.aiName);   // गलत सुना → अगली बार हूबहू वही सुने तो यही
+      if(row.aiName && rawKey(row.aiName)!==rawKey(p.name)){   // गलत सुना → अगली बार हूबहू वही सुने तो यही (brand अलग हो तो सिर्फ़ तब जब आपने खुद चुना)
+        if(row.userPick){ if(addFix(p,row.aiName,true)){ p.fixU=p.fixU||[]; if(!p.fixU.some(f=>rawKey(f)===rawKey(row.aiName))) p.fixU.push(row.aiName); } }
+        else addFix(p,row.aiName);
+      }
       done.push({p,old,isNew:false,sellSet:!!row.sell,buySet:!!row.buy});
     } else {
       const np=createProduct(row.name,row.sell,row.unit); if(row.buy) np.buy=row.buy;
