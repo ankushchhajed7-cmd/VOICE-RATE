@@ -4,7 +4,11 @@
 <head>
 <!--
   VOICE RATE — Ankush Kirana
-  Version: v2.4.4  (16 Dec 2026)
+  Version: v2.4.5  (16 Dec 2026)
+  v2.4.5 — बंद Gemini model (404 "no longer available", जैसे gemini-2.5-flash) तुरंत छोड़कर हमेशा के लिए हटता है, Google का बताया नया model
+           (जैसे 3.5-flash-lite) अपने आप आज़माता है; भीड़ (503) वाली दोबारा कोशिश 404 से नहीं रुकती; error तभी जब कोई model न चले.
+           रेट के अंक की दोबारा जाँच: Gemini बोले गए अंक-शब्द भी लौटाता है ("चवालीस रुपये"); अंक से मेल न खाएँ तो बोले शब्द वाला रेट,
+           अपने आप Save रुकता है और ✔ list पर दोनों दिखते हैं; सुने वाक्य में अंक सुनहरे; prompt में 44/45 जैसे पास वाले अंक.
   v2.4.4 — मुख्य नाम (brand) भी पहचान: "मेलोडी चॉकलेट" अब कभी "लंदन डेयरी चॉकलेट" / "माई पान चॉकलेट" से नहीं जुड़ता. सिर्फ़ चॉकलेट/बिस्किट/तेल/साबण
            जैसा साझा शब्द मिलान नहीं; Gemini गलत जोड़े तब भी app रोकता है, नया प्रोडक्ट मानकर ✔ माँगता है; पुरानी गलत याद अपने आप हटती है.
   v2.4.3 — Google पर भीड़ (Gemini 503 / UNAVAILABLE / high demand) में अपने आप 2, 4, 7 सेकंड रुककर फिर कोशिश: पहले वही model, फिर lite और
@@ -398,7 +402,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
     </div>
   </header>
   <div class="infoBar">
-    <span class="verPill" id="verPill">v2.4.4</span>
+    <span class="verPill" id="verPill">v2.4.5</span>
     <span class="clock" id="clock">--</span>
     <span class="syncPill" id="syncPill">☁ Sync बंद</span>
   </div>
@@ -432,7 +436,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
   </div>
   <input class="search" id="search" type="search" placeholder="🔍  प्रोडक्ट खोजें…" autocomplete="off">
   <div class="list" id="list"></div>
-  <div class="ver" id="ver">VOICE RATE v2.4.4 · Ankush New Vision</div>
+  <div class="ver" id="ver">VOICE RATE v2.4.5 · Ankush New Vision</div>
 </div>
 
 <div class="bottomBar" id="bottomBar">
@@ -445,7 +449,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
 
 <script>
 'use strict';
-const APP_VERSION = 'v2.4.4';
+const APP_VERSION = 'v2.4.5';
 
 // ===================== CORE-START (parsing + matching, no DOM) =====================
 const HI_NUMS = ['एक','दो','तीन','चार','पांच','छह','सात','आठ','नौ','दस','ग्यारह','बारह','तेरह','चौदह','पंद्रह','सोलह','सत्रह','अठारह','उन्नीस','बीस',
@@ -979,12 +983,22 @@ function scoreModel(n){
   const v=n.match(/gemini-(\d+(?:\.\d+)?)/i); if(v) s+=parseFloat(v[1])*20;
   return s;
 }
+// बंद model (404 "no longer available") — हमेशा के लिए list से बाहर; Google जो नया model बताए वह आज़माओ
+function gemDead(m){ return (S.gDead||[]).includes(m); }
+function gemKill(m,body){
+  S.gDead=[...new Set([...(S.gDead||[]),m])].slice(-30);
+  S.gModels=(S.gModels||[]).filter(x=>x!==m); if(S.gModel===m) S.gModel=S.gModels[0]||null;
+  if(Array.isArray(S.gExtra)) S.gExtra=S.gExtra.filter(x=>x!==m);
+  const sug=String(body||'').match(/use\s+models\/([\w.\-]+)/i);
+  if(sug&&!gemDead(sug[1])&&!(S.gModels||[]).includes(sug[1])){ S.gModels=[...(S.gModels||[]),sug[1]]; if(!S.gModel) S.gModel=sug[1]; }
+  save(); return sug?sug[1]:null;
+}
 async function gemPickModel(force){
   if(S.gModel && !force) return S.gModel;
   let j;
   try{ j=await gemFetch('/models?pageSize=1000',null,(S.gMode||'h')==='h'?8000:12000); }
   catch(e){ if((e.kind==='slow'||e.kind==='net') && (S.gMode||'h')==='h'){ S.gMode='q'; save(); j=await gemFetch('/models?pageSize=1000',null,12000,'q'); } else throw e; }
-  const names=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>String(m.name).replace(/^models\//,''));
+  const names=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>String(m.name).replace(/^models\//,'')).filter(n=>!gemDead(n));
   const ranked=names.map(n=>({n,s:scoreModel(n)})).filter(x=>x.s>=0).sort((a,b)=>b.s-a.s).map(x=>x.n);
   // stable, आम तौर पर तेज़ models को आगे रखो (अगर key की list में हों)
   const prefer=['gemini-flash-latest','gemini-2.5-flash','gemini-2.0-flash'];
@@ -1015,9 +1029,11 @@ For each product:
 - PACK SIZE IS PART OF THE PRODUCT: "मुरली तेल 5 लीटर", "मुरली तेल 15 किलो", "मुरली तेल 1 लिटर" and "मुरली तेल 500 ml" are DIFFERENT products. Keep the size in name exactly as spoken (number + लीटर/किलो/ग्राम/ml; words like पाव किलो, अर्धा किलो, दीड किलो as said; never convert 1000 ग्राम to 1 किलो or the other way). Listen carefully to the number before लीटर/किलो (5 vs 15, पाच vs पंधरा). In match, only pick a known product whose size is the SAME; if the size differs or the known name has no size, match = "".
 - unit: what the rate is per — one of किलो, लीटर, पैकेट, नग, ग्राम, दर्जन, बोरी, डिब्बा, बोतल, बॉक्स — or "" if not said. "45 रुपये किलो" or "1 किलो 45" → किलो. A pack size such as "500 ग्राम" is part of the name, not the unit.
 ${NUM_HELP}
+RATE NUMBERS NEED EXTRA CARE: listen to the whole number word before writing digits. Close pairs that are easy to confuse: चवालीस/चौवालीस = 44 but पैंतालीस = 45; Marathi चव्वेचाळीस/चौरेचाळीस = 44 but पंचेचाळीस = 45; तैंतालीस = 43, छियालीस = 46; चौंतीस = 34, पैंतीस = 35; चौवन = 54, पचपन = 55; चौहत्तर = 74, पचहत्तर = 75; बावन = 52, बासठ = 62; अड़तालीस = 48, अट्ठावन = 58. Take the rate ONLY from the new audio — never from the voice examples, from KNOWN PRODUCTS, or from a rate said for another item, and never round or "correct" it.
+- said: the rate words for this item exactly as he spoke them, not converted (e.g. "चवालीस रुपये", "चव्वेचाळीस", "साडे बावन्न", "44 रुपये"); "" if no rate. sell/buy must equal what said means.
 Never invent products or numbers. If a rate for an item was not said, use null.
 heard: the exact transcript of what he said, in Devanagari.
-Return ONLY JSON: {"heard": string, "items": [{"name": string, "match": string, "sell": number|null, "buy": number|null, "unit": string}]}
+Return ONLY JSON: {"heard": string, "items": [{"name": string, "match": string, "sell": number|null, "buy": number|null, "unit": string, "said": string}]}
 
 KNOWN PRODUCTS:
 ${knownList()}`;
@@ -1076,7 +1092,7 @@ async function gemAskModel(model,parts,log,sig){
 const HEDGE_MS=3000;
 function raceModels(models,parts,log,validate){
   return new Promise((resolve,reject)=>{
-    let left=models.length, done=false, lastErr=null; const ctls=models.map(()=>new AbortController());
+    let left=models.length, done=false, lastErr=null, busyErr=null; const ctls=models.map(()=>new AbortController());
     const started=models.map(()=>false), timers=[];
     const start=k=>{
       if(started[k]||done) return; started[k]=true; const m=models[k];
@@ -1085,12 +1101,13 @@ function raceModels(models,parts,log,validate){
         if(validate && !validate(text)) throw {kind:'parse',body:text};
         done=true; timers.forEach(clearTimeout); ctls.forEach((c,x)=>{ if(x!==k) c.abort(); }); resolve({model:m,text});
       }).catch(err=>{
-        if(err&&err.kind==='http'&&err.status===404){ S.gModels=(S.gModels||[]).filter(x=>x!==m); save(); }
+        if(err&&err.kind==='http'&&err.status===404) gemKill(m,err.body);
+        if(gemBusy(err)) busyErr=busyErr||err;
         if(err&&err.kind==='http'&&(err.status===429||err.status>=500)){ S.gLat=S.gLat||{}; S.gLat[m]=30000; }
         if(!(err&&err.kind==='race')) lastErr=err;
         if(err&&(err.kind==='cancel'||err.kind==='timeout')){ if(!done){ done=true; timers.forEach(clearTimeout); ctls.forEach(c=>c.abort()); reject(err); } return; }
         models.forEach((_,x)=>start(x));          // पहला फेल → बाकी तुरंत
-        if(--left===0 && !done){ done=true; reject(lastErr||{kind:'timeout'}); }
+        if(--left===0 && !done){ done=true; reject(busyErr||lastErr||{kind:'timeout'}); }
       });
     };
     start(0);
@@ -1117,12 +1134,13 @@ function gemWait(ms){
 }
 // भीड़ के समय और भी Gemini models (जो key में हों) — सिर्फ़ दोबारा कोशिश में
 async function gemExtraModels(){
-  if(Array.isArray(S.gExtra)) return S.gExtra;
+  if(Array.isArray(S.gExtra)) return S.gExtra.filter(m=>!gemDead(m));
   try{
     const j=await gemFetch('/models?pageSize=1000',null,8000);
     const names=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>String(m.name).replace(/^models\//,''));
-    const want=['gemini-flash-lite-latest','gemini-2.5-flash-lite','gemini-2.5-flash','gemini-flash-latest','gemini-2.0-flash','gemini-2.0-flash-lite'];
-    S.gExtra=want.filter(n=>names.includes(n)&&!(S.gModels||[]).includes(n)).slice(0,3);
+    const ver=x=>x.includes('latest')?99:parseFloat((x.match(/gemini-(\d+(?:\.\d+)?)/)||[0,0])[1]);
+    const fl=names.filter(n=>/^gemini-([\d.]+-)?flash(-lite)?(-latest)?$/i.test(n)&&!gemDead(n)&&!(S.gModels||[]).includes(n)).sort((a,b)=>ver(b)-ver(a));
+    S.gExtra=fl.slice(0,3);
   }catch(e){ if(e&&(e.kind==='cancel'||e.kind==='timeout')) throw e; S.gExtra=[]; }
   save(); return S.gExtra;
 }
@@ -1148,25 +1166,27 @@ async function gemAsk(parts,log,validate){
 }
 async function gemAskRound(parts,log,validate,extra){
   await gemPickModel(false);
-  const cand=[S.gModel,...(S.gModels||[]).filter(m=>m!==S.gModel)].filter(Boolean);
+  const cand=[S.gModel,...(S.gModels||[]).filter(m=>m!==S.gModel)].filter(m=>m&&!gemDead(m));
   const lat=S.gLat||{};
   const ordered=[...cand.filter(m=>lat[m]).sort((a,b)=>lat[a]-lat[b]),...cand.filter(m=>!lat[m])];
   const lite=ordered.find(m=>/lite/i.test(m));
   const main=ordered.find(m=>!/lite/i.test(m))||ordered[0];
   const pair=S.gRace===false?[main]:[...new Set([main,lite||ordered.find(m=>m!==main)].filter(Boolean))];
-  let lastErr=null;
+  let lastErr=null, busyErr=null;
   gemNow=pair[0];
   try{
     const r=await raceModels(pair,parts,log,validate);
     if(!/lite/i.test(r.model)) S.gModel=r.model; save();
     gemNow=''; return r.text;
   }catch(err){
-    lastErr=err; gemNow='';
+    lastErr=err; gemNow=''; if(gemBusy(err)) busyErr=err;
     if(err&&(err.kind==='cancel'||err.kind==='timeout')) throw err;
     if(err&&err.kind==='http'&&!(err.status===404||err.status===429||err.status>=500||(err.status===400&&!/API key|API_KEY/i.test(err.body||'')))) throw err;
   }
   const list=[...ordered.filter(m=>!pair.includes(m)).slice(0,3),...(extra||[]).filter(m=>!ordered.includes(m))];
-  for(const model of list){
+  (S.gModels||[]).forEach(m=>{ if(!pair.includes(m)&&!list.includes(m)&&!gemDead(m)) list.push(m); });   // 404 में Google का बताया नया model
+  for(let li=0;li<list.length;li++){
+    const model=list[li]; if(gemDead(model)) continue;
     gemNow=model;
     try{
       const text=await gemAskModel(model,parts,log);
@@ -1175,20 +1195,21 @@ async function gemAskRound(parts,log,validate,extra){
       return text;
     }catch(err){
       lastErr=err;
-      if(err.kind==='http'&&err.status===404){ if(Array.isArray(S.gExtra)) S.gExtra=S.gExtra.filter(m=>m!==model); S.gModels=(S.gModels||[]).filter(m=>m!==model); if(S.gModel===model) S.gModel=S.gModels[0]||null; save(); }
+      if(gemBusy(err)) busyErr=busyErr||err;
+      if(err.kind==='http'&&err.status===404){ const sug=gemKill(model,err.body); if(sug&&!list.includes(sug)) list.push(sug); }
       // धीमा / model नहीं मिला / model busy / quota → अगला model; key गलत या रद्द → रुक जाओ
       const next=err.kind==='slow' || err.kind==='parse' || (err.kind==='http' && (err.status===404||err.status===429||err.status>=500||(err.status===400&&!/API key|API_KEY/i.test(err.body||''))));
       if(!next) throw err;
     }finally{ gemNow=''; }
   }
-  throw lastErr||{kind:'timeout'};
+  throw busyErr||lastErr||{kind:'timeout'};
 }
 async function gemListen(wav,mode){
   const b64=await blobToB64(wav);
   const parts=[{text:promptFor(mode)}];
   const ex=mode==='set'?VX.pick(S.vxN==null?2:S.vxN):[];
   if(ex.length){
-    parts.push({text:'VOICE EXAMPLES — recordings of THIS SAME shop owner reading known sentences, with the correct answer. Learn how he pronounces product names, pack sizes (लीटर/किलो/ग्राम/ml) and numbers. Do NOT copy the example products into the answer; extract only what he says in the NEW audio at the end.'});
+    parts.push({text:'VOICE EXAMPLES — recordings of THIS SAME shop owner reading known sentences, with the correct answer. Learn how he pronounces product names, pack sizes (लीटर/किलो/ग्राम/ml) and numbers. Do NOT copy the example products or their rates into the answer; extract only what he says in the NEW audio at the end.'});
     ex.forEach((e,i)=>{ parts.push({inline_data:{mime_type:'audio/wav',data:e.b64}}); parts.push({text:'Example '+(i+1)+(e.shop?' (recorded in the noisy shop)':'')+' — he said: "'+e.text+'" → items: '+JSON.stringify(e.items)}); });
     parts.push({text:'NEW AUDIO (answer only for this):'});
   }
@@ -1196,7 +1217,7 @@ async function gemListen(wav,mode){
   const text=await gemAsk(parts,null,t=>{ const j=parseJsonLoose(t); return !!(j&&Array.isArray(j.items)); });
   const j=parseJsonLoose(text);
   if(!j) throw {kind:'parse',body:text};
-  const items=(Array.isArray(j.items)?j.items:[]).map(x=>({name:String(x.name||'').trim(),match:String(x.match||'').trim(),sell:num(x.sell),buy:num(x.buy),unit:normUnit(x.unit)})).filter(x=>x.name||x.match);
+  const items=(Array.isArray(j.items)?j.items:[]).map(x=>({name:String(x.name||'').trim(),match:String(x.match||'').trim(),sell:num(x.sell),buy:num(x.buy),unit:normUnit(x.unit),said:String(x.said||'').trim()})).filter(x=>x.name||x.match);
   S.gUses=(S.gUses||0)+1; save();
   return {heard:String(j.heard||'').trim(),items};
 }
@@ -1214,6 +1235,7 @@ function gemErrMsg(err){
   if(st===429) return 'आज की मुफ़्त सीमा पूरी या बहुत जल्दी-जल्दी — 1 मिनट रुककर बोलें';
   if(err.busy) return 'Gemini पर अभी बहुत भीड़ है — '+(err.tries||1)+' बार कोशिश की, 1-2 मिनट बाद फिर बोलें';
   if(st>=500) return 'Google की तरफ़ दिक्कत — थोड़ी देर में फिर';
+  if(st===404) return 'आपकी key पर कोई चलता Gemini model नहीं मिला — ⚙ में 🔍 Gemini जाँच दबाएँ';
   return 'Gemini error '+(st||'');
 }
 // ---------- पैक साइज़ (5 लीटर, 15 किलो, 500 ml) — नाम का हिस्सा ----------
@@ -1315,6 +1337,18 @@ function brandClash(heard,cand,strong){
 }
 function nameOk(heard,p){ return !brandClash(heard,p.name); }
 // match: पहले AI का बताया नाम, फिर हमारी अपनी sound-matching
+// बोले गए शब्दों में अंक के हिस्से ("चवालीस रुपये" → [44], "5 लीटर 760" → [5,760])
+function numRuns(text){
+  const t=String(text||'').trim(); if(!t) return [];
+  const toks=normText(t).split(' ').filter(Boolean).map(w=>tokType(w));
+  const out=[]; let run=[];
+  toks.forEach(x=>{ if(x) run.push(x); else if(run.length){ out.push(run); run=[]; } }); if(run.length) out.push(run);
+  return out.map(r=>parseRun(r)).filter(v=>v>0);
+}
+// सुना वाक्य — अंक वाले शब्द चमकते हुए, ताकि रेट एक नज़र में मिलाया जा सके
+function heardHi(h){
+  return String(h||'').split(/(\s+)/).map(w=>{ const n=normText(w); return n&&n.split(' ').some(x=>tokType(x))?'<b style="color:var(--gold1);font-style:normal">'+esc(w)+'</b>':esc(w); }).join('');
+}
 function resolveProduct(it,ask){
   const byName=n=>{ const k=rawKey(n); return DB.products.find(p=>rawKey(p.name)===k) || DB.products.find(p=>(p.aliases||[]).some(a=>rawKey(a)===k)); };
   const byFix=n=>{ const k=rawKey(n); return k?DB.products.find(p=>(p.fix||[]).some(f=>rawKey(f)===k)):null; };
@@ -1478,11 +1512,23 @@ function handleAI(r,mode){
       if(BUYW.test(seg)&&!SELLW.test(seg)){ it.buy=it.sell; it.sell=null; }
     }
   });
+  // रेट की दोबारा जाँच: Gemini ने जो अंक लिखा, वह बोले गए अंक-शब्दों ("चवालीस रुपये") / सुने वाक्य से मेल खाता है?
+  items.forEach((it,k)=>{
+    if(it.sell!=null&&it.buy!=null) return;
+    const f=it.sell!=null?'sell':(it.buy!=null?'buy':null); if(!f) return;
+    const v=+it[f], sr=numRuns(it.said), sv=sr.length===1?sr[0]:null;
+    let hv=null, seg='';
+    const i=it.name?heardT.indexOf(it.name):-1;
+    if(i>=0){ const nxt=items.slice(k+1).map(x=>x.name?heardT.indexOf(x.name,i+1):-1).filter(x=>x>i); seg=heardT.slice(i+it.name.length,nxt.length?Math.min(...nxt):undefined); const hr=numRuns(seg); if(hr.length===1) hv=hr[0]; }
+    if(sv!=null&&Math.abs(sv-v)>1e-6){ it.rateFix={from:v,to:sv,src:it.said}; it[f]=sv; }
+    else if(sv==null&&hv!=null&&Math.abs(hv-v)>1e-6){ it.rateFix={from:v,to:hv,src:seg.trim()}; it[f]=hv; }
+    else if(hv!=null&&Math.abs(hv-v)>1e-6){ it.rateQ={heard:hv,src:seg.trim()}; }
+  });
   if(mode==='set' && isOwner() && items.some(x=>x.sell||x.buy)){
     const rows=[];
     items.forEach(it=>{
       const p=resolveProduct(it,false);
-      const row={name:it.name||it.match,aiName:it.name||it.match,fixFrom:it.fixed||'',notOf:(!p&&it.rejected)||'',sell:it.sell,buy:it.buy,unit:it.unit||'',pid:p?p.id:''};
+      const row={name:it.name||it.match,aiName:it.name||it.match,fixFrom:it.fixed||'',notOf:(!p&&it.rejected)||'',rateFix:it.rateFix||null,rateQ:it.rateQ||null,said:it.said||'',sell:it.sell,buy:it.buy,unit:it.unit||'',pid:p?p.id:''};
       const dup=row.pid?rows.findIndex(x=>x.pid===row.pid):-1;      // एक ही प्रोडक्ट दो बार → आखिरी वाला
       if(dup>=0) rows[dup]=row; else rows.push(row);
     });
@@ -1516,6 +1562,8 @@ function openConfirm(heard,rows){
   // बोलने के 2 सेकंड बाद अपने आप Save (सब ठीक हो तो); छूने पर रुक जाता है
   const bigJump=rows.find(r=>{ const p=r.pid?findById(r.pid):null; return p&&r.sell&&p.rate&&Math.abs(r.sell-p.rate)/p.rate>0.35; });
   const sizeQ=rows.find(r=>!r.pid&&DB.products.some(x=>baseName(x.name)===baseName(r.name)||(coreName(x.name)&&coreName(x.name)===coreName(r.name))));
+  const nQ=rows.find(r=>r.rateFix||r.rateQ);
+  if(nQ){ const b=$('cAuto'); if(b){ b.style.display='block'; b.style.color='#ff9b9b'; b.textContent=nQ.rateFix?'⚠ "'+nQ.name+'" का रेट जाँचें: Gemini ने ₹'+fmtRate(nQ.rateFix.from)+' लिखा, पर बोले शब्द "'+nQ.rateFix.src+'" = ₹'+fmtRate(nQ.rateFix.to)+' — ₹'+fmtRate(nQ.rateFix.to)+' लिया। सही है तो ✔ Save':'⚠ "'+nQ.name+'" का रेट जाँचें: सुने वाक्य में ₹'+fmtRate(nQ.rateQ.heard)+' है — सही रेट डालकर ✔ Save'; } return; }
   const brQ=rows.find(r=>!r.pid&&r.notOf);
   if(brQ&&!bigJump&&!sizeQ){ const b=$('cAuto'); if(b){ b.style.display='block'; b.style.color='#ff9b9b'; b.textContent='⚠ "'+brQ.name+'" नया प्रोडक्ट माना — "'+brQ.notOf+'" से अलग है। सही है तो ✔ Save दबाएं'; } return; }
   if(bigJump||sizeQ){ const b=$('cAuto'); if(b){ b.style.display='block'; b.style.color='#ff9b9b'; b.textContent=bigJump?'⚠ "'+findById(bigJump.pid).name+'" का रेट बहुत बदल रहा है — सही है तो ✔ दबाएं, गलत प्रोडक्ट हो तो ऊपर से बदलें':'⚠ "'+sizeQ.name+'" नया साइज़ है — सही है तो ✔ दबाएं'; } return; }
@@ -1538,7 +1586,10 @@ function rowDiff(row){
   const p=row.pid?findById(row.pid):null;
   const said=(row.aiName&&(!p||rawKey(row.aiName)!==rawKey(p.name)))?'<div style="color:var(--silver3);margin-bottom:3px">आपने बोला: "'+esc(row.aiName)+'"</div>':'';
   const fx=(p&&row.fixFrom)?'<div style="color:var(--gold1);margin-bottom:3px">🧠 सुना "'+esc(row.fixFrom)+'" → याद से <b>'+esc(p.name)+'</b></div>':'';
-  return said+fx+rowDiff0(row,p);
+  const nf=row.rateFix?'<div style="color:#ff9b9b;margin-bottom:3px">🔢 Gemini ने ₹'+fmtRate(row.rateFix.from)+' लिखा, बोले शब्द "'+esc(row.rateFix.src)+'" = <b>₹'+fmtRate(row.rateFix.to)+'</b></div>'
+    :row.rateQ?'<div style="color:#ff9b9b;margin-bottom:3px">🔢 सुने वाक्य में <b>₹'+fmtRate(row.rateQ.heard)+'</b> है — रेट जाँचें</div>'
+    :(row.said?'<div style="color:var(--silver3);margin-bottom:3px">🔢 बोला रेट: "'+esc(row.said)+'"</div>':'');
+  return said+fx+nf+rowDiff0(row,p);
 }
 function rowDiff0(row,p){
   if(p&&!row.sell&&row.buy) return 'सिर्फ खरीद रेट: '+(p.buy?'<s>₹'+fmtRate(p.buy)+'</s> → ':'')+'<b>₹'+fmtRate(row.buy)+'</b> · बिक्री ₹'+fmtRate(p.rate)+' वही रहेगा';
@@ -1669,7 +1720,7 @@ function drawConfirm(){
   const n=P.rows.length;
   openModal(`<h3 class="goldText">✔ जाँचें और Save करें</h3>
     <div class="heardBox" id="cAuto" style="display:none;font-style:normal;color:var(--gold1);font-weight:700"></div>
-    ${P.heard?`<div class="heardBox">सुना: "${esc(P.heard)}"</div>`:''}
+    ${P.heard?`<div class="heardBox">सुना: "${heardHi(P.heard)}"</div>`:''}
     <div id="cRows">${P.rows.map((row,i)=>{ const p=row.pid?findById(row.pid):null; return `
       <div class="cRow frame silver" data-i="${i}">
         <div class="cTop"><select data-f="pid">${candOptions(row)}</select><button class="cDel" data-del="${i}" aria-label="हटाएं">✕</button></div>
