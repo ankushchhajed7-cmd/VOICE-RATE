@@ -4,7 +4,10 @@
 <head>
 <!--
   VOICE RATE — Ankush Kirana
-  Version: v2.4.1  (13 Dec 2026)
+  Version: v2.4.2  (16 Dec 2026)
+  v2.4.2 — हर आइटम की पहचान एक ही नियम से: साइज़ (किलो/ग्राम/लीटर/ml), बिना इकाई अंक (5 वाला/₹10/12 नग), पैक (पेटी/पैकेट/बोतल/डब्बा/पाउच…),
+           बड़ा/छोटा — इनमें कुछ भी अलग तो अलग प्रोडक्ट. नाम में बिना इकाई वाला अंक भी पहचान है: "गुड डे 5 वाला पेटी" और "गुड डे 10 वाला पेटी" अलग प्रोडक्ट;
+           ₹10 / 10 रुपये वाला / 10 वाला एक ही माने जाते हैं.
   v2.4.1 — दुकान वाला version: Chrome/browser में "#try" वाली छूट हटाई — अब सिर्फ license वाले APK में चलता है.
   v2.4.0 — 🏪 दूसरी दुकान वाला version (voice-rate-shop/): सिर्फ मालिक, Firebase नहीं, अपना दुकान का नाम,
            अपनी Gemini key, license वाला APK + QR download page (download/). Ankush का app वैसा ही.
@@ -391,7 +394,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
     </div>
   </header>
   <div class="infoBar">
-    <span class="verPill" id="verPill">v2.4.1</span>
+    <span class="verPill" id="verPill">v2.4.2</span>
     <span class="clock" id="clock">--</span>
     <span class="syncPill" id="syncPill">☁ Sync बंद</span>
   </div>
@@ -425,7 +428,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
   </div>
   <input class="search" id="search" type="search" placeholder="🔍  प्रोडक्ट खोजें…" autocomplete="off">
   <div class="list" id="list"></div>
-  <div class="ver" id="ver">VOICE RATE v2.4.1 · Ankush New Vision</div>
+  <div class="ver" id="ver">VOICE RATE v2.4.2 · Ankush New Vision</div>
 </div>
 
 <div class="bottomBar" id="bottomBar">
@@ -438,7 +441,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
 
 <script>
 'use strict';
-const APP_VERSION = 'v2.4.1';
+const APP_VERSION = 'v2.4.2';
 
 // ===================== CORE-START (parsing + matching, no DOM) =====================
 const HI_NUMS = ['एक','दो','तीन','चार','पांच','छह','सात','आठ','नौ','दस','ग्यारह','बारह','तेरह','चौदह','पंद्रह','सोलह','सत्रह','अठारह','उन्नीस','बीस',
@@ -1001,6 +1004,8 @@ For each product:
 - sell: the selling rate as a number. If only one rate is said for an item, it is the selling rate.
 - buy: the purchase (cost) rate as a number ONLY if he clearly says खरीद / खरीदी / खरेदी / परचेस / purchase / लेने का / घेण्याचा / खरेदी भाव; otherwise null.
 - If he says ONLY a purchase rate for an item (e.g. "गाय छाप खरीदी 418"), then buy = that number and sell = null. Never copy the purchase rate into sell.
+- PACK TYPE AND SIZE WORDS ARE PART OF THE PRODUCT: पेटी/बॉक्स, पैकेट/पुडा, बोतल, डब्बा/जार, पाउच, दर्जन, नग/पीस, बोरी, and बड़ा/छोटा/मोठा/लहान/मीडियम/जंबो. "X पेटी" and "X पैकेट", or "X बड़ा" and "X छोटा", are DIFFERENT products; keep these words in name as said and match only the same one. Multi-packs like "2×500 ग्राम" or "12 नग पेटी" stay exactly as said.
+- VARIANT NUMBERS ARE PART OF THE PRODUCT: a number without a unit that tells which pack/price variant it is ("गुड डे बिस्किट 5 वाला पेटी", "10 वाला", "₹20 वाला पैकेट", "50 रुपये वाली बॉटल") must stay in name exactly as said; "5 वाला" and "10 वाला" are DIFFERENT products. Only match a known product with the SAME variant number. Do not confuse this variant number with the rate he says after it.
 - PACK SIZE IS PART OF THE PRODUCT: "मुरली तेल 5 लीटर", "मुरली तेल 15 किलो", "मुरली तेल 1 लिटर" and "मुरली तेल 500 ml" are DIFFERENT products. Keep the size in name exactly as spoken (number + लीटर/किलो/ग्राम/ml; words like पाव किलो, अर्धा किलो, दीड किलो as said; never convert 1000 ग्राम to 1 किलो or the other way). Listen carefully to the number before लीटर/किलो (5 vs 15, पाच vs पंधरा). In match, only pick a known product whose size is the SAME; if the size differs or the known name has no size, match = "".
 - unit: what the rate is per — one of किलो, लीटर, पैकेट, नग, ग्राम, दर्जन, बोरी, डिब्बा, बोतल, बॉक्स — or "" if not said. "45 रुपये किलो" or "1 किलो 45" → किलो. A pack size such as "500 ग्राम" is part of the name, not the unit.
 ${NUM_HELP}
@@ -1169,16 +1174,51 @@ function sizeOf(name){
   else {dim='v';base=q;}
   return {dim,q:base,txt:m[0],rest:rawKey(t.replace(m[0],' '))};
 }
-function baseName(name){ const z=sizeOf(name); return z?z.rest:rawKey(String(name).replace(/[०-९]/g,d=>'०१२३४५६७८९'.indexOf(d))); }
-// सुना हुआ नाम और प्रोडक्ट — साइज़ मेल खाता है?
+// ---------- प्रोडक्ट की पहचान (हर किराना आइटम पर एक ही नियम) ----------
+// पहचान = नाम का मूल + साइज़ (किलो/ग्राम/लीटर/ml) + बिना इकाई वाले अंक (5 वाला, ₹10, 12 नग) + पैक (पेटी/पैकेट/बोतल…) + बड़ा/छोटा
+// दो नामों में इनमें से कोई चीज़ अलग हो तो वे कभी एक प्रोडक्ट नहीं.
+const PACK_W=[['box',/^(पेटी|पेटि|पेट्टी|बॉक्स|बोक्स|बाक्स|box|बॉक्स|कार्टून|कार्टन|carton|खोका|खोके)$/i],['pkt',/^(पैकेट|पॅकेट|पाकीट|पाकिट|पुडा|पुड़ा|पुडी|पुड़ी|packet|pkt|pack|पैक|पॅक)$/i],
+  ['btl',/^(बोतल|बॉटल|बाटली|बॉटल|bottle|btl)$/i],['jar',/^(जार|डब्बा|डबा|डिब्बा|डब्बी|डबी|jar|can|कॅन|tin|टिन)$/i],['pouch',/^(पाउच|पौच|pouch|सॅशे|सेशे|sachet)$/i],
+  ['dozen',/^(दर्जन|डझन|डजन|dozen)$/i],['bundle',/^(बंडल|गड्डी|गठ्ठा|bundle)$/i],['strip',/^(पत्ता|पट्टी|स्ट्रिप|strip)$/i],['bag',/^(बोरी|पोती|गोणी|बॅग|bag|sack)$/i],
+  ['pc',/^(नग|पीस|पिस|pcs?|piece|नंग|नग्)$/i],['set',/^(सेट|set|कॉम्बो|combo)$/i]];
+const ADJ_W=[['L',/^(बड़ा|बडा|बड़ी|बडी|बड़े|मोठा|मोठी|मोठे|large|big|जंबो|जम्बो|jumbo|फॅमिली|फैमिली|family|मेगा|mega|king|किंग)$/i],
+  ['M',/^(मीडियम|मिडियम|मध्यम|medium|regular|रेग्युलर|रेगुलर)$/i],['S',/^(छोटा|छोटी|छोटे|लहान|small|mini|मिनी|चोटा)$/i]];
+const NUM_FILL=/^(वाला|वाली|वाले|वाल्या|वाल्याचा|वाल्याची|का|की|के|चा|ची|चे|रुपये|रुपए|रुपया|रुपयांचा|रुपयांची|रुपयाचा|रु\.?|rs\.?|mrp|एमआरपी|x|×|\*)$/i;
+const sigCache=new Map();
+function sig(name){
+  const key=String(name||''); if(sigCache.has(key)) return sigCache.get(key);
+  let t=key.replace(/[०-९]/g,d=>'०१२३४५६७८९'.indexOf(d)).replace(/(\d)\s*[x×*]\s*(\d)/gi,'$1 × $2');
+  const z=sizeOf(t); if(z) t=t.replace(z.txt,' ');
+  t=t.replace(/₹/g,' ₹ ').replace(/[,()\-\/]/g,' ');
+  const nums=[], pack=new Set(), adj=new Set(), core=[];
+  t.split(/\s+/).filter(Boolean).forEach(w=>{
+    if(/^\d+(?:\.\d+)?$/.test(w)){ nums.push(+w); return; }
+    if(w==='₹'||NUM_FILL.test(w)) return;
+    const pk=PACK_W.find(([,re])=>re.test(w)); if(pk){ pack.add(pk[0]); return; }
+    const aj=ADJ_W.find(([,re])=>re.test(w)); if(aj){ adj.add(aj[0]); return; }
+    core.push(w.toLowerCase());
+  });
+  const r={z,nums:nums.sort((a,b)=>a-b).join(','),pack:[...pack].sort().join(','),adj:[...adj].sort().join(','),core:core.join(' ')};
+  if(sigCache.size>3000) sigCache.clear(); sigCache.set(key,r); return r;
+}
+function numsOf(name){ return sig(name).nums; }
+function coreName(name){ return sig(name).core; }
+// सुना हुआ नाम और प्रोडक्ट — पहचान (साइज़, अंक, पैक, बड़ा/छोटा) मेल खाती है?
 function sizeOk(heard,p){
-  const h=sizeOf(heard), z=sizeOf(p.name);
-  if(h&&z) return h.dim===z.dim && Math.abs(h.q-z.q)<1e-6;
-  const siblings=DB.products.filter(x=>x!==p&&baseName(x.name)===baseName(p.name)).length;
-  if(h&&!z) return h.q===1 && !siblings;          // "साखर 1 किलो" → "साखर" ठीक; "तेल 5 लीटर" → "तेल" नहीं
-  if(!h&&z) return !siblings;                       // बिना साइज़ बोले, उसी नाम के कई साइज़ हों तो नहीं
+  const H=sig(heard), P=sig(p.name);
+  const sib=()=>DB.products.some(x=>x!==p&&sig(x.name).core===P.core);
+  // साइज़
+  if(H.z&&P.z){ if(!(H.z.dim===P.z.dim&&Math.abs(H.z.q-P.z.q)<1e-6)) return false; }
+  else if(H.z&&!P.z){ if(!(H.z.q===1&&!sib())) return false; }     // "साखर 1 किलो" → "साखर" ठीक
+  else if(!H.z&&P.z){ if(sib()) return false; }
+  // अंक, पैक, बड़ा/छोटा — दोनों में हों तो बराबर; एक में हो तो तभी जब उस नाम का कोई दूसरा रूप न हो
+  for(const f of ['nums','pack','adj']){
+    if(H[f]&&P[f]){ if(H[f]!==P[f]) return false; }
+    else if(H[f]||P[f]){ if(sib()) return false; }
+  }
   return true;
 }
+function baseName(name){ return sig(name).core; }
 // match: पहले AI का बताया नाम, फिर हमारी अपनी sound-matching
 function resolveProduct(it,ask){
   const byName=n=>{ const k=rawKey(n); return DB.products.find(p=>rawKey(p.name)===k) || DB.products.find(p=>(p.aliases||[]).some(a=>rawKey(a)===k)); };
@@ -1189,6 +1229,10 @@ function resolveProduct(it,ask){
   if(it.name) p=byName(it.name);                       // जो सुना वह किसी प्रोडक्ट का असली नाम है → वही
   if(!p && it.name){ p=ok(byFix(it.name)); if(p) it.fixed=it.name; }   // याद किया सुधार (हूबहू) — साइज़ अलग हो तो नहीं
   if(!p && it.match) p=ok(byName(it.match));          // AI का मिलान — साइज़ अलग हो तो नहीं
+  if(!p && H){                                         // वही मूल नाम + वही पहचान, लिखावट अलग ("₹10 वाला" = "10 रुपये वाला", kg = किलो)
+    const h=sig(H);
+    if(h.core&&(h.z||h.nums||h.pack||h.adj)) p=DB.products.find(x=>sig(x.name).core===h.core&&sizeOk(H,x)&&sizeOk(x.name,x)&&(()=>{ const q=sig(x.name); return q.nums===h.nums&&q.pack===h.pack&&q.adj===h.adj&&(!!q.z===!!h.z); })())||null;
+  }
   if(!p && H && sizeOf(H)){                            // वही नाम + वही साइज़, लिखावट अलग (kg/किलो, ml/मिली/एमएल, 250 ग्राम/पाव किलो)
     const b=baseName(H), hz=sizeOf(H);
     p=DB.products.find(x=>{ const z=sizeOf(x.name); return z&&baseName(x.name)===b&&z.dim===hz.dim&&Math.abs(z.q-hz.q)<1e-6; })||null;
@@ -1375,7 +1419,7 @@ function openConfirm(heard,rows){
   $('modal').dataset.lock='1';
   // बोलने के 2 सेकंड बाद अपने आप Save (सब ठीक हो तो); छूने पर रुक जाता है
   const bigJump=rows.find(r=>{ const p=r.pid?findById(r.pid):null; return p&&r.sell&&p.rate&&Math.abs(r.sell-p.rate)/p.rate>0.35; });
-  const sizeQ=rows.find(r=>!r.pid&&DB.products.some(x=>baseName(x.name)===baseName(r.name)));
+  const sizeQ=rows.find(r=>!r.pid&&DB.products.some(x=>baseName(x.name)===baseName(r.name)||(coreName(x.name)&&coreName(x.name)===coreName(r.name))));
   if(bigJump||sizeQ){ const b=$('cAuto'); if(b){ b.style.display='block'; b.style.color='#ff9b9b'; b.textContent=bigJump?'⚠ "'+findById(bigJump.pid).name+'" का रेट बहुत बदल रहा है — सही है तो ✔ दबाएं, गलत प्रोडक्ट हो तो ऊपर से बदलें':'⚠ "'+sizeQ.name+'" नया साइज़ है — सही है तो ✔ दबाएं'; } return; }
   if(S.auto2!==false && rows.length && rows.every(r=>(r.sell || (r.buy&&r.pid)) && (r.pid || String(r.name||'').trim()))){
     autoLeft=2; const b=$('cAuto'); if(b){ b.style.display='block'; b.textContent='⏱ 2 सेकंड में अपने आप Save… बदलना हो तो कहीं भी छुएं'; }
