@@ -4,7 +4,9 @@
 <head>
 <!--
   VOICE RATE — Ankush Kirana
-  Version: v2.4.2  (16 Dec 2026)
+  Version: v2.4.3  (16 Dec 2026)
+  v2.4.3 — Google पर भीड़ (Gemini 503 / UNAVAILABLE / high demand) में अपने आप 2, 4, 7 सेकंड रुककर फिर कोशिश: पहले वही model, फिर lite और
+           key में मौजूद दूसरे Gemini models; कुल 50 सेकंड तक, इंतज़ार में 'भीड़ — फिर कोशिश' दिखता है, सब fail हों तभी message.
   v2.4.2 — हर आइटम की पहचान एक ही नियम से: साइज़ (किलो/ग्राम/लीटर/ml), बिना इकाई अंक (5 वाला/₹10/12 नग), पैक (पेटी/पैकेट/बोतल/डब्बा/पाउच…),
            बड़ा/छोटा — इनमें कुछ भी अलग तो अलग प्रोडक्ट. नाम में बिना इकाई वाला अंक भी पहचान है: "गुड डे 5 वाला पेटी" और "गुड डे 10 वाला पेटी" अलग प्रोडक्ट;
            ₹10 / 10 रुपये वाला / 10 वाला एक ही माने जाते हैं.
@@ -394,7 +396,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
     </div>
   </header>
   <div class="infoBar">
-    <span class="verPill" id="verPill">v2.4.2</span>
+    <span class="verPill" id="verPill">v2.4.3</span>
     <span class="clock" id="clock">--</span>
     <span class="syncPill" id="syncPill">☁ Sync बंद</span>
   </div>
@@ -428,7 +430,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
   </div>
   <input class="search" id="search" type="search" placeholder="🔍  प्रोडक्ट खोजें…" autocomplete="off">
   <div class="list" id="list"></div>
-  <div class="ver" id="ver">VOICE RATE v2.4.2 · Ankush New Vision</div>
+  <div class="ver" id="ver">VOICE RATE v2.4.3 · Ankush New Vision</div>
 </div>
 
 <div class="bottomBar" id="bottomBar">
@@ -441,7 +443,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
 
 <script>
 'use strict';
-const APP_VERSION = 'v2.4.2';
+const APP_VERSION = 'v2.4.3';
 
 // ===================== CORE-START (parsing + matching, no DOM) =====================
 const HI_NUMS = ['एक','दो','तीन','चार','पांच','छह','सात','आठ','नौ','दस','ग्यारह','बारह','तेरह','चौदह','पंद्रह','सोलह','सत्रह','अठारह','उन्नीस','बीस',
@@ -1091,7 +1093,56 @@ function raceModels(models,parts,log,validate){
     for(let k=1;k<models.length;k++) timers.push(setTimeout(()=>start(k),HEDGE_MS));
   });
 }
+// Google पर भीड़ (503 / UNAVAILABLE / overloaded / high demand) — app की गलती नहीं, कुछ सेकंड रुककर फिर कोशिश
+function gemBusy(err){
+  if(!err||err.kind!=='http') return false;
+  const b=String(err.body||'');
+  return [500,502,503,504].includes(err.status) || /UNAVAILABLE|overloaded|high demand|try again later/i.test(b);
+}
+let gemNote='';   // इंतज़ार वाले text में दिखे: "भीड़ — फिर कोशिश"
+const BUSY_WAITS=[2000,4000,7000];   // हर नई कोशिश से पहले रुकना
+const BUSY_BUDGET=50000;              // भीड़ में कुल इतने ms तक कोशिश, फिर message
+function gemWait(ms){
+  return new Promise((res,rej)=>{
+    const c=aiCtl, why=()=>({kind:c&&c.signal.reason==='user'?'cancel':'timeout'});
+    if(c&&c.signal.aborted) return rej(why());
+    const on=()=>{ clearTimeout(t); rej(why()); };
+    const t=setTimeout(()=>{ if(c) c.signal.removeEventListener('abort',on); res(); },ms);
+    if(c) c.signal.addEventListener('abort',on);
+  });
+}
+// भीड़ के समय और भी Gemini models (जो key में हों) — सिर्फ़ दोबारा कोशिश में
+async function gemExtraModels(){
+  if(Array.isArray(S.gExtra)) return S.gExtra;
+  try{
+    const j=await gemFetch('/models?pageSize=1000',null,8000);
+    const names=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>String(m.name).replace(/^models\//,''));
+    const want=['gemini-flash-lite-latest','gemini-2.5-flash-lite','gemini-2.5-flash','gemini-flash-latest','gemini-2.0-flash','gemini-2.0-flash-lite'];
+    S.gExtra=want.filter(n=>names.includes(n)&&!(S.gModels||[]).includes(n)).slice(0,3);
+  }catch(e){ if(e&&(e.kind==='cancel'||e.kind==='timeout')) throw e; S.gExtra=[]; }
+  save(); return S.gExtra;
+}
 async function gemAsk(parts,log,validate){
+  const t0=Date.now(); let round=0, extra=null;
+  gemNote='';
+  try{
+    for(;;){
+      try{ return await gemAskRound(parts,log,validate,extra); }
+      catch(err){
+        if(!gemBusy(err)) throw err;
+        const wait=BUSY_WAITS[round];
+        if(wait==null || Date.now()-t0+wait>BUSY_BUDGET){ err.busy=true; err.tries=round+1; throw err; }
+        round++;
+        if(log) log('⏳ Gemini पर भीड़ (HTTP '+err.status+') — '+(wait/1000)+' सेकंड रुककर फिर ('+(round+1)+'/'+(BUSY_WAITS.length+1)+')');
+        gemNote='Google पर भीड़ — '+(wait/1000)+' सेकंड में फिर कोशिश ('+(round+1)+'/'+(BUSY_WAITS.length+1)+')';
+        if(!extra) extra=await gemExtraModels();
+        await gemWait(wait+Math.round(Math.random()*400));
+        gemNote='Google पर भीड़ — फिर कोशिश ('+(round+1)+'/'+(BUSY_WAITS.length+1)+')';
+      }
+    }
+  }finally{ gemNote=''; }
+}
+async function gemAskRound(parts,log,validate,extra){
   await gemPickModel(false);
   const cand=[S.gModel,...(S.gModels||[]).filter(m=>m!==S.gModel)].filter(Boolean);
   const lat=S.gLat||{};
@@ -1110,7 +1161,7 @@ async function gemAsk(parts,log,validate){
     if(err&&(err.kind==='cancel'||err.kind==='timeout')) throw err;
     if(err&&err.kind==='http'&&!(err.status===404||err.status===429||err.status>=500||(err.status===400&&!/API key|API_KEY/i.test(err.body||'')))) throw err;
   }
-  const list=ordered.filter(m=>!pair.includes(m)).slice(0,3);
+  const list=[...ordered.filter(m=>!pair.includes(m)).slice(0,3),...(extra||[]).filter(m=>!ordered.includes(m))];
   for(const model of list){
     gemNow=model;
     try{
@@ -1120,7 +1171,7 @@ async function gemAsk(parts,log,validate){
       return text;
     }catch(err){
       lastErr=err;
-      if(err.kind==='http'&&err.status===404){ S.gModels=(S.gModels||[]).filter(m=>m!==model); if(S.gModel===model) S.gModel=S.gModels[0]||null; save(); }
+      if(err.kind==='http'&&err.status===404){ if(Array.isArray(S.gExtra)) S.gExtra=S.gExtra.filter(m=>m!==model); S.gModels=(S.gModels||[]).filter(m=>m!==model); if(S.gModel===model) S.gModel=S.gModels[0]||null; save(); }
       // धीमा / model नहीं मिला / model busy / quota → अगला model; key गलत या रद्द → रुक जाओ
       const next=err.kind==='slow' || err.kind==='parse' || (err.kind==='http' && (err.status===404||err.status===429||err.status>=500||(err.status===400&&!/API key|API_KEY/i.test(err.body||''))));
       if(!next) throw err;
@@ -1157,6 +1208,7 @@ function gemErrMsg(err){
   if(st===400 && /API key|API_KEY/i.test(b)) return 'Gemini key गलत है';
   if(st===401||st===403) return 'Gemini key गलत है या बंद है';
   if(st===429) return 'आज की मुफ़्त सीमा पूरी या बहुत जल्दी-जल्दी — 1 मिनट रुककर बोलें';
+  if(err.busy) return 'Gemini पर अभी बहुत भीड़ है — '+(err.tries||1)+' बार कोशिश की, 1-2 मिनट बाद फिर बोलें';
   if(st>=500) return 'Google की तरफ़ दिक्कत — थोड़ी देर में फिर';
   return 'Gemini error '+(st||'');
 }
@@ -1338,7 +1390,7 @@ async function runAI(wav,mode){
   aiBusy=true; $('micBtn').classList.add('busy');
   aiCtl=new AbortController();
   const ctl=aiCtl, t0=Date.now();
-  const tickWait=()=>{ const s=Math.floor((Date.now()-t0)/1000); $('heard').textContent='⏳ Gemini समझ रहा है… '+s+' सेकंड'+(gemNow?' · '+gemNow:'')+(s>=4?' (रद्द: mic दबाएं)':''); };
+  const tickWait=()=>{ const s=Math.floor((Date.now()-t0)/1000); $('heard').textContent='⏳ Gemini समझ रहा है… '+s+' सेकंड'+(gemNote?' · '+gemNote:(gemNow?' · '+gemNow:''))+(s>=4?' (रद्द: mic दबाएं)':''); };
   tickWait(); aiTimer=setInterval(tickWait,500);
   const dl=setTimeout(()=>ctl.abort('timeout'),AI_DEADLINE);
   try{
