@@ -8,4 +8,6 @@
 
 दूसरी दुकान को app देना (सिर्फ मालिक वाला, बिना Firebase): [SHOP-GUIDE.md](SHOP-GUIDE.md) · QR page: `download/`
 
+कैसे चलाएँ (हिंदी video): [video/VOICE-RATE-guide-hindi.mp4](video/VOICE-RATE-guide-hindi.mp4) · script: [video/script.md](video/script.md)
+
 पहली बार: [SETUP.md](SETUP.md) · Version और details: [STATE.md](STATE.md)
