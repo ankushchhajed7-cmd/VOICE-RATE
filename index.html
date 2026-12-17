@@ -3,7 +3,9 @@
 <head>
 <!--
   VOICE RATE — Ankush Kirana
-  Version: v2.4.7  (16 Dec 2026)
+  Version: v2.4.8  (17 Dec 2026)
+  v2.4.8 — सुने नाम में पुराने प्रोडक्ट से ज़्यादा मुख्य शब्द ("राधा कैरीबॅक" बनाम "कैरीबॅक") = नया प्रोडक्ट; Gemini नाम छोटा लिखे तब भी सुने वाक्य वाला
+           पूरा नाम; ✔ list पर "👂 सुना: … — यही नया प्रोडक्ट" बटन, list में "＋ नया: … (जो सुना)" और सुना box छूने पर वही नाम नया प्रोडक्ट.
   v2.4.7 — मालिक मोड में लिस्ट में न मिला नाम (रेट नहीं बोला) = नया प्रोडक्ट: "लिस्ट में नहीं" की जगह ✔ list में नई row, रेट माँगती है;
            नाम में दूसरी लिपि का अक्षर (Cyrillic д) साफ़; तीसरा model भी race में (मुख्य अटके और lite फेल हो तो 25 सेकंड इंतज़ार नहीं);
            10 सेकंड से ज़्यादा लगे तो कारण दिखता है. नए brands: कम्फर्ट, उजाला, रॉबिन ब्लू, हेंको, फेना, सनलाइट…
@@ -407,7 +409,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
     </div>
   </header>
   <div class="infoBar">
-    <span class="verPill" id="verPill">v2.4.7</span>
+    <span class="verPill" id="verPill">v2.4.8</span>
     <span class="clock" id="clock">--</span>
     <span class="syncPill" id="syncPill">☁ Sync बंद</span>
   </div>
@@ -441,7 +443,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
   </div>
   <input class="search" id="search" type="search" placeholder="🔍  प्रोडक्ट खोजें…" autocomplete="off">
   <div class="list" id="list"></div>
-  <div class="ver" id="ver">VOICE RATE v2.4.7 · Ankush New Vision</div>
+  <div class="ver" id="ver">VOICE RATE v2.4.8 · Ankush New Vision</div>
 </div>
 
 <div class="bottomBar" id="bottomBar">
@@ -454,7 +456,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
 
 <script>
 'use strict';
-const APP_VERSION = 'v2.4.7';
+const APP_VERSION = 'v2.4.8';
 
 // ===================== CORE-START (parsing + matching, no DOM) =====================
 const HI_NUMS = ['एक','दो','तीन','चार','पांच','छह','सात','आठ','नौ','दस','ग्यारह','बारह','तेरह','चौदह','पंद्रह','सोलह','सत्रह','अठारह','उन्नीस','बीस',
@@ -1332,8 +1334,9 @@ const SYN=new Map(); SYN_GROUPS.forEach(g=>g.forEach(w=>SYN.set(w.toLowerCase(),
 const GEN_W=new Set(['चॉकलेट','बिस्किट','तेल','साबण','शैम्पू','शाम्पू','क्रीम','पावडर','पाउडर','नमकीन','चिप्स','चहा','कॉफी','कॉफ़ी','टूथपेस्ट','पेस्ट','नूडल्स','सॉस','जैम','केक','मसाला','अगरबत्ती','डिटर्जेंट','टॉफी','गोली','लोशन','तूप','दूध','दही','ब्रेड','कुरकुरे','वेफर','वेफर्स','कोल्ड्रिंक','ड्रिंक','juice','ज्यूस','जूस','बाम','पीठ','डाळ','शेव','फरसाण','लिक्विड','लिक्विड','जेल','बार','स्प्रे']
   .map(w=>SYN.get(w.toLowerCase())||w.toLowerCase()));
 const WFILL=/^(का|की|के|चा|ची|चे|च्या|वाला|वाली|वाले|और|आणि|व|the|and|of)$/i;
+const WSTOP=new Set([...STOP_WORDS,...RUPEE_WORDS,...QUERY_WORDS,...Object.keys(UNIT_WORDS),'नया','नवीन','ताजा','ताज़ा','खरीद','खरीदी','खरेदी','खरेदि','परचेस','पर्चेस','purchase','बिक्री','विक्री','सेल','sale','selling','भाव','रेट','दर','किंमत','कीमत','लेने','घेण्याचा','देण्याचा','बेचने',...Object.keys(SZ_FR)].map(w=>String(w).toLowerCase()));
 function nameWords(name){
-  return sig(name).core.split(' ').filter(w=>w&&!WFILL.test(w)).map(w=>{ const k=SYN.get(w.toLowerCase()); return k?{k,syn:1}:{k:phoKey(w)||w,syn:0,gen:GEN_W.has(w.toLowerCase())}; })
+  return sig(name).core.split(' ').filter(w=>w&&!WFILL.test(w)&&!WSTOP.has(w.toLowerCase())).map(w=>{ const k=SYN.get(w.toLowerCase()); return k?{k,syn:1}:{k:phoKey(w)||w,syn:0,gen:GEN_W.has(w.toLowerCase())}; })
     .map(o=>(o.syn&&GEN_W.has(o.k))?Object.assign(o,{gen:1}):o).filter(o=>o.k);
 }
 function wordSame(a,b){
@@ -1359,6 +1362,16 @@ function brandClash(heard,cand,strong){
   return false;
 }
 function nameOk(heard,p){ return !brandClash(heard,p.name); }
+// सुने नाम में प्रोडक्ट से ज़्यादा मुख्य शब्द ("राधा कैरीबॅक" बनाम "कैरीबॅक") — यानी शायद दूसरा प्रोडक्ट
+function extraWords(heard,cand){
+  if(!heard||!cand||rawKey(heard)===rawKey(cand)) return [];
+  const H=nameWords(heard), C=nameWords(cand); if(!H.length||!C.length) return [];
+  const a=phoKey(sig(heard).core).replace(/ /g,''), b=phoKey(sig(cand).core).replace(/ /g,'');
+  if(a&&b&&a.length>=5&&1-lev(a,b)/Math.max(a.length,b.length)>=.85) return [];   // सिर्फ़ लिखावट अलग ("कैरी बैग" = "कैरीबॅक")
+  if(H.length===1&&C.length===1) return [];                                          // एक शब्द = दूसरी भाषा (शक्कर = साखर)
+  return H.filter(x=>!x.gen&&!C.some(y=>wordSame(x,y))).map(x=>x.k);
+}
+function nameFits(heard,p){ return nameOk(heard,p)&&!extraWords(heard,p.name).length; }
 // match: पहले AI का बताया नाम, फिर हमारी अपनी sound-matching
 // बोले गए शब्दों में अंक के हिस्से ("चवालीस रुपये" → [44], "5 लीटर 760" → [5,760])
 function numRuns(text){
@@ -1404,7 +1417,7 @@ function resolveProduct(it,ask){
   if(it.name) p=byName(it.name);                       // जो सुना वह किसी प्रोडक्ट का असली नाम है → वही
   if(!p && it.name){ p=ok(byFix(it.name)); if(p) it.fixed=it.name; }   // याद किया सुधार (हूबहू) — साइज़ अलग हो तो नहीं
   if(!p && it.match){ const m=ok(byName(it.match));    // AI का मिलान — साइज़ या मुख्य नाम (brand) अलग हो तो नहीं
-    if(m && it.name && !nameOk(it.name,m)) it.rejected=m.name; else p=m; }
+    if(m && it.name && !nameFits(it.name,m)) it.rejected=m.name; else p=m; }
   if(!p && H){                                         // वही मूल नाम + वही पहचान, लिखावट अलग ("₹10 वाला" = "10 रुपये वाला", kg = किलो)
     const h=sig(H);
     if(h.core&&(h.z||h.nums||h.pack||h.adj)) p=DB.products.find(x=>sig(x.name).core===h.core&&sizeOk(H,x)&&sizeOk(x.name,x)&&(()=>{ const q=sig(x.name); return q.nums===h.nums&&q.pack===h.pack&&q.adj===h.adj&&(!!q.z===!!h.z); })())||null;
@@ -1414,7 +1427,7 @@ function resolveProduct(it,ask){
     p=DB.products.find(x=>{ const z=sizeOf(x.name); return z&&baseName(x.name)===b&&z.dim===hz.dim&&Math.abs(z.q-hz.q)<1e-6; })||null;
   }
   if(!p && (it.name||it.match)){
-    const r=rankProducts(it.name||it.match,DB.products.filter(x=>sizeOk(H,x)&&nameOk(H,x)),!!ask)[0];
+    const r=rankProducts(it.name||it.match,DB.products.filter(x=>sizeOk(H,x)&&nameFits(H,x)),!!ask)[0];
     if(r && r.score>=(ask?ASK_THRESHOLD:SET_THRESHOLD)) p=r.p;
   }
   return p;
@@ -1572,6 +1585,15 @@ function handleAI(r,mode){
     else if(sv==null&&hv!=null&&Math.abs(hv-v)>1e-6){ it.rateFix={from:v,to:hv,src:seg.trim()}; it[f]=hv; }
     else if(hv!=null&&Math.abs(hv-v)>1e-6){ it.rateQ={heard:hv,src:seg.trim()}; }
   });
+  // सुने वाक्य में हर आइटम का पूरा नाम ("राधा कैरीबॅक 45" → "राधा कैरीबॅक") — Gemini ने नाम छोटा/पुराना लिखा हो तो भी जो बोला वही
+  { const parts=heardT.split(/[,।;]|\s(?:और|आणि|अणि|and)\s/).map(x=>x.trim()).filter(Boolean);
+    if(parts.length===items.length) items.forEach((it,k)=>{
+      const hn=String(parseUtterance(parts[k]).name||'').split(' ').filter(w=>w&&!WSTOP.has(w.toLowerCase())).join(' ').trim(); if(!hn) return;
+      it.heardName=hn;
+      const base=it.name||it.match; if(!base||rawKey(hn)===rawKey(base)) return;
+      const ex=extraWords(hn,base), back=extraWords(base,hn);
+      if(ex.length&&!back.length) it.name=hn;              // सुने में ज़्यादा मुख्य शब्द (brand) और कुछ कम नहीं → पूरा सुना नाम
+    }); }
   // मालिक: लिस्ट में न मिला नाम (रेट नहीं बोला) = नया प्रोडक्ट जोड़ना है → ✔ list में नई row, रेट माँगो ("लिस्ट में नहीं" नहीं)
   const newNoRate=(mode==='set'&&isOwner())?items.filter(it=>!it.sell&&!it.buy&&!resolveProduct(it,false)&&!(it.name&&(()=>{ const b=brandSuggest(it.name); return b&&b.sure&&resolveProduct({name:b.name,match:''},false); })())):[];
   if(mode==='set' && isOwner() && (items.some(x=>x.sell||x.buy)||newNoRate.length)){
@@ -1583,7 +1605,7 @@ function handleAI(r,mode){
         if(b){ const q=resolveProduct({name:b.name,match:''},false);
           if(b.sure){ it.name=b.name; bNote=b.from; p=q; }        // बाज़ार वाले नाम की दूसरी लिखावट → सही नाम
           else bs={from:b.from,canon:b.canon,name:b.name,pid:q?q.id:''}; } }
-      const row={brandSug:bs,brandFix:bNote&&!p?bNote:'',name:it.name||it.match,aiName:it.name||it.match,fixFrom:it.fixed||'',notOf:(!p&&it.rejected)||'',rateFix:it.rateFix||null,rateQ:it.rateQ||null,said:it.said||'',sell:it.sell,buy:it.buy,unit:it.unit||'',pid:p?p.id:''};
+      const row={heardName:it.heardName||'',brandSug:bs,brandFix:bNote&&!p?bNote:'',name:it.name||it.match,aiName:it.name||it.match,fixFrom:it.fixed||'',notOf:(!p&&it.rejected)||'',rateFix:it.rateFix||null,rateQ:it.rateQ||null,said:it.said||'',sell:it.sell,buy:it.buy,unit:it.unit||'',pid:p?p.id:''};
       const dup=row.pid?rows.findIndex(x=>x.pid===row.pid):-1;      // एक ही प्रोडक्ट दो बार → आखिरी वाला
       if(dup>=0) rows[dup]=row; else rows.push(row);
     });
@@ -1639,7 +1661,8 @@ function candOptions(row){
   const ranked=rankProducts(row.name,DB.products,true).filter(x=>x.score>=.35).sort((a,b)=>(sizeOk(row.name,b.p)?1:0)-(sizeOk(row.name,a.p)?1:0)).slice(0,6).map(x=>x.p);
   const cur=row.pid?findById(row.pid):null;
   if(cur && !ranked.includes(cur)) ranked.unshift(cur);
-  return `<option value="" ${!row.pid?'selected':''}>＋ नया प्रोडक्ट</option>`+ranked.map(p=>`<option value="${p.id}" ${p.id===row.pid?'selected':''}>↻ ${esc(p.name)} (अभी ₹${fmtRate(p.rate)})</option>`).join('');
+  const hn=(row.heardName&&(!cur||rawKey(cur.name)!==rawKey(row.heardName))&&rawKey(row.heardName)!==rawKey(row.pid?'':row.name))?`<option value="hn:">＋ नया: ${esc(row.heardName)} (जो सुना)</option>`:'';
+  return `<option value="" ${!row.pid?'selected':''}>＋ नया प्रोडक्ट</option>`+hn+ranked.map(p=>`<option value="${p.id}" ${p.id===row.pid?'selected':''}>↻ ${esc(p.name)} (अभी ₹${fmtRate(p.rate)})</option>`).join('');
 }
 function rowDiff(row){
   const p=row.pid?findById(row.pid):null;
@@ -1650,7 +1673,8 @@ function rowDiff(row){
     :(row.said?'<div style="color:var(--silver3);margin-bottom:3px">🔢 बोला रेट: "'+esc(row.said)+'"</div>':'');
   const bsx=(!p&&row.brandSug)?'<div style="margin-bottom:5px"><button class="btn gold" data-bs="1" style="padding:6px 10px;font-size:12.5px">💡 बाज़ार का नाम: '+esc(row.brandSug.name)+(row.brandSug.pid?' (आपकी list में)':'')+' — यही?</button></div>'
     :(row.brandFix?'<div style="color:var(--gold1);margin-bottom:3px">💡 "'+esc(row.brandFix)+'" → बाज़ार का सही नाम लिखा</div>':'');
-  return said+fx+nf+bsx+rowDiff0(row,p);
+  const hx=(row.heardName&&(p?rawKey(p.name)!==rawKey(row.heardName):rawKey(row.name)!==rawKey(row.heardName)))?'<div style="margin-bottom:5px"><button class="btn silver" data-hn="1" style="padding:6px 10px;font-size:12.5px">👂 सुना: "'+esc(row.heardName)+'" — यही नया प्रोडक्ट</button></div>':'';
+  return said+fx+nf+bsx+hx+rowDiff0(row,p);
 }
 function rowDiff0(row,p){
   if(p&&!row.sell&&row.buy) return 'सिर्फ खरीद रेट: '+(p.buy?'<s>₹'+fmtRate(p.buy)+'</s> → ':'')+'<b>₹'+fmtRate(row.buy)+'</b> · बिक्री ₹'+fmtRate(p.rate)+' वही रहेगा';
@@ -1781,7 +1805,7 @@ function drawConfirm(){
   const n=P.rows.length;
   openModal(`<h3 class="goldText">✔ जाँचें और Save करें</h3>
     <div class="heardBox" id="cAuto" style="display:none;font-style:normal;color:var(--gold1);font-weight:700"></div>
-    ${P.heard?`<div class="heardBox">सुना: "${heardHi(P.heard)}"</div>`:''}
+    ${P.heard?`<div class="heardBox" id="cHeard" style="cursor:pointer">सुना: "${heardHi(P.heard)}"${P.rows.length===1&&P.rows[0].heardName?'<div style="font-size:11.5px;color:var(--muted);font-style:normal;margin-top:3px">छूकर "'+esc(P.rows[0].heardName)+'" को नया प्रोडक्ट बनाएँ</div>':''}</div>`:''}
     <div id="cRows">${P.rows.map((row,i)=>{ const p=row.pid?findById(row.pid):null; return `
       <div class="cRow frame silver" data-i="${i}">
         <div class="cTop"><select data-f="pid">${candOptions(row)}</select><button class="cDel" data-del="${i}" aria-label="हटाएं">✕</button></div>
@@ -1800,6 +1824,7 @@ function drawConfirm(){
   const m=$('modal');
   ['pointerdown','touchstart','keydown','focusin'].forEach(ev=>m.addEventListener(ev,e=>{ if(e.target&&e.target.id==='cSave') return; stopAuto(); },{passive:true}));
   const box=$('cRows');
+  const ch=$('cHeard'); if(ch&&P.rows.length===1&&P.rows[0].heardName) ch.onclick=()=>{ const row=P.rows[0]; row.pid=''; row.userPick=false; row.name=row.heardName; row.notOf=''; drawConfirm(); };
   box.querySelectorAll('input[data-f="name"]:not([disabled])').forEach(attachTr);
   box.oninput=e=>{
     const el=e.target, card=el.closest('.cRow'); if(!card) return;
@@ -1812,9 +1837,12 @@ function drawConfirm(){
   box.onchange=e=>{
     const el=e.target, card=el.closest('.cRow'); if(!card||el.dataset.f!=='pid') return;
     const row=P.rows[+card.dataset.i];
+    if(el.value==='hn:'){ row.pid=''; row.userPick=false; row.name=row.heardName; row.notOf=''; drawConfirm(); return; }
     row.pid=el.value; row.userPick=!!el.value; drawConfirm();
   };
   box.onclick=e=>{
+    const hnb=e.target.closest('[data-hn]');
+    if(hnb){ const row=P.rows[+hnb.closest('.cRow').dataset.i]; row.pid=''; row.userPick=false; row.name=row.heardName; row.notOf=''; drawConfirm(); return; }
     const bsb=e.target.closest('[data-bs]');
     if(bsb){ const row=P.rows[+bsb.closest('.cRow').dataset.i], b=row.brandSug; if(!b) return;
       row.name=b.name; if(b.pid){ row.pid=b.pid; row.userPick=true; } row.brandSug=null; drawConfirm(); return; }
