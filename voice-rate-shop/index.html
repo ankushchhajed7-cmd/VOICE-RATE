@@ -4,7 +4,8 @@
 <head>
 <!--
   VOICE RATE — Ankush Kirana
-  Version: v2.5.3  (20 Dec 2026)
+  Version: v2.5.4  (20 Dec 2026)
+  v2.5.4 — ⚙ से '🧞 SAMU JINN से जोड़ें' बटन हटाया (SAMU JINN बंद); बाकी app में कोई बदलाव नहीं
   v2.5.3 — मालिक के भाव/खोज वाले card, किस्मों की list और Save card पर खरीद रेट + मार्जिन भी (हरे डिब्बे में); स्टाफ फ़ोन पर कभी नहीं;
            खरीद रेट बोलकर नहीं सुनाता (दुकान में ग्राहक सुन सकते हैं).
   v2.5.2 — "Save हुए" card पर हर आइटम के पास ✎: तुरंत नाम, बिक्री/खरीद रेट, यूनिट बदलें, card पर "✔ बदला" + फिर बदलें + Undo;
@@ -426,7 +427,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
     </div>
   </header>
   <div class="infoBar">
-    <span class="verPill" id="verPill">v2.5.3</span>
+    <span class="verPill" id="verPill">v2.5.4</span>
     <span class="clock" id="clock">--</span>
     <span class="syncPill" id="syncPill">☁ Sync बंद</span>
   </div>
@@ -460,7 +461,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
   </div>
   <div class="searchRow"><input class="search" id="search" type="search" placeholder="🔍  प्रोडक्ट खोजें… या 🎙 दबाकर बोलें" autocomplete="off"><button class="vsBtn" id="vsBtn" aria-label="बोलकर खोजें">🎙</button></div>
   <div class="list" id="list"></div>
-  <div class="ver" id="ver">VOICE RATE v2.5.3 · Ankush New Vision</div>
+  <div class="ver" id="ver">VOICE RATE v2.5.4 · Ankush New Vision</div>
 </div>
 
 <div class="bottomBar" id="bottomBar">
@@ -473,7 +474,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
 
 <script>
 'use strict';
-const APP_VERSION = 'v2.5.3';
+const APP_VERSION = 'v2.5.4';
 
 // ===================== CORE-START (parsing + matching, no DOM) =====================
 const HI_NUMS = ['एक','दो','तीन','चार','पांच','छह','सात','आठ','नौ','दस','ग्यारह','बारह','तेरह','चौदह','पंद्रह','सोलह','सत्रह','अठारह','उन्नीस','बीस',
@@ -2516,9 +2517,7 @@ function settingsModal(){
    <div class="mBtns"><button class="btn gold" id="dbOn">${Sync.on()?'✔ Sync चालू है — फिर से जोड़ें':'☁ Sync चालू करें'}</button>${Sync.on()?'<button class="btn ghost" id="dbOff">बंद करें</button>':''}</div>
    <div class="rOld" id="dbMsg" style="margin-top:6px;min-height:18px"></div>
    ${Sync.on()?`<div class="rOld">दुकान वाले फ़ोन में यह link खोलें:</div><div class="linkBox" id="stLink">${esc(Sync.staffLink())}</div>
-   <div class="mBtns"><button class="btn silver" id="stCopy">📋 Copy</button><button class="btn gold" id="stWa">WhatsApp पर भेजें</button></div>`:''}
-   <div class="setHead goldText">🧞 SAMU JINN</div>
-   <div class="setRow"><div class="l">SAMU JINN को भाव दें<small>एक बार दबाएँ — Jinn खुलेगा और अपने आप जुड़ जाएगा</small></div><button class="btn gold" id="jinnLink">🧞 SAMU JINN से जोड़ें</button></div>` : '';
+   <div class="mBtns"><button class="btn silver" id="stCopy">📋 Copy</button><button class="btn gold" id="stWa">WhatsApp पर भेजें</button></div>`:''}` : '';
   openModal(`<h3 class="goldText">सेटिंग्स</h3>
    <div class="setRow"><div class="l">आवाज़ में जवाब<small>रेट बोलकर बताएगा</small></div><label class="switch"><input type="checkbox" id="sSpeak" ${S.speak?'checked':''}><span></span></label></div>
    ${isStaff()?`<div class="setRow"><div class="l">🔔 भाव बदले तो बोलकर बताएं<small>मालिक रेट बदले तो ऊपर सूचना + आवाज़</small></div><label class="switch"><input type="checkbox" id="sAlert" ${S.staffAlertSpeak!==false?'checked':''}><span></span></label></div>`:''}
@@ -2633,15 +2632,6 @@ function settingsModal(){
     };
     const off=$('dbOff'); if(off) off.onclick=()=>{ Sync.stop(); S.dbUrl=''; save(); settingsModal(); toast('Sync बंद'); };
     const cp=$('stCopy'); if(cp) cp.onclick=async()=>{ try{ await navigator.clipboard.writeText(Sync.staffLink()); toast('📋 link copy हुआ'); }catch(e){ toast('link को दबाकर रखें और copy करें'); } };
-    const jl=$('jinnLink'); if(jl) jl.onclick=()=>{
-      const base='https://ankushchhajed7-cmd.github.io/SAMU-JINN/';
-      if(!Sync.on()){ if(IN_APK){ toast('पहले ऊपर Firebase URL डालकर ☁ Sync चालू करें, फिर यह बटन दबाएँ'); return; } window.open(base,'_blank'); return; }
-      const q='?vr='+encodeURIComponent(btoa(JSON.stringify({d:S.dbUrl,s:S.shop})));
-      // APK के अंदर से Chrome में खोलो (Jinn Chrome में चलता है); Chrome में सीधे नया tab
-      if(IN_APK) location.href='intent://ankushchhajed7-cmd.github.io/SAMU-JINN/'+q+'#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url='+encodeURIComponent(base+q)+';end';
-      else window.open(base+q,'_blank');
-      toast('🧞 SAMU JINN खुल रहा है…');
-    };
     const wa=$('stWa'); if(wa) wa.onclick=()=>{ window.open('https://wa.me/?text='+encodeURIComponent('VOICE RATE — दुकान वाला फ़ोन: यह link Chrome में खोलें\n'+Sync.staffLink()),'_blank'); };
     $('sPin').onclick=()=>askPin(()=>setTimeout(setupPin,200));
     const shs=$('shSave'); if(shs) shs.onclick=()=>{ const v=$('shName').value.trim().slice(0,40); if(!v) return toast('दुकान का नाम लिखें'); S.shopName=v; save(); renderShop(); toast('✔ नाम Save हुआ'); };
