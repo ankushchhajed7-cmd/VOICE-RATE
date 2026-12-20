@@ -1,6 +1,6 @@
-// VOICE RATE (दुकान वाला version) service worker — v2.4.8 — network-first; pages always fetched fresh (no HTTP cache)
+// VOICE RATE (दुकान वाला version) service worker — v2.4.9 — network-first; pages always fetched fresh (no HTTP cache)
 const PFX = 'voice-rate-shop-v';                 // दुकान वाले version (voice-rate-shop/) का cache अलग नाम से — उसे नहीं छूते
-const CACHE = PFX + '2.4.8';
+const CACHE = PFX + '2.4.9';
 const CORE = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png', './favicon-32.png'];
 
 self.addEventListener('install', e => {
