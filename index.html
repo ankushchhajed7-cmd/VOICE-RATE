@@ -3,7 +3,11 @@
 <head>
 <!--
   VOICE RATE — Ankush Kirana
-  Version: v2.4.9  (20 Dec 2026)
+  Version: v2.5.0  (20 Dec 2026)
+  v2.5.0 — सुना नाम सबसे ऊपर: Gemini ने सुना "खाईस चॉकलेट" पर नाम में list का "मेलडी चॉकलेट" लिखा तो जो सुना वही, पुराना कभी नहीं बदलता;
+           ✔ list पर "🤔 क्या आपका मतलब: …?" बटन, Gemini के दूसरे संभव नाम "🤔 या: …" बटन; पक्का न हो (सुना ≠ चुना) तो अपने आप Save नहीं;
+           prompt: नाम = जो बोला, आम शब्द/रेट से दूसरा प्रोडक्ट नहीं, खरबूज/आंबा/पान जैसे स्वाद वाले शब्द.
+           खोज के पास 🎙: मालिक/स्टाफ नाम बोलें तो उसका भाव और लिस्ट में वही आइटम (कुछ नहीं बदलता).
   v2.4.9 — ⚙ में '🧞 SAMU JINN से जोड़ें' बटन: एक दबाने से SAMU JINN खुलकर भाव से जुड़ जाता है
   v2.4.8 — सुने नाम में पुराने प्रोडक्ट से ज़्यादा मुख्य शब्द ("राधा कैरीबॅक" बनाम "कैरीबॅक") = नया प्रोडक्ट; Gemini नाम छोटा लिखे तब भी सुने वाक्य वाला
            पूरा नाम; ✔ list पर "👂 सुना: … — यही नया प्रोडक्ट" बटन, list में "＋ नया: … (जो सुना)" और सुना box छूने पर वही नाम नया प्रोडक्ट.
@@ -196,6 +200,9 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px;pa
 .search{width:100%;padding:13px 14px;border-radius:14px;border:1px solid rgba(215,218,222,.25);background:rgba(255,255,255,.04);
   color:var(--text);font:500 15px var(--sans);outline:none;margin-bottom:10px}
 .search:focus{border-color:rgba(230,195,92,.7)}
+.searchRow{display:flex;gap:8px;align-items:flex-start}.searchRow .search{flex:1}
+.vsBtn{flex:0 0 auto;width:50px;height:48px;border-radius:14px;border:1px solid rgba(230,195,92,.55);background:linear-gradient(180deg,#f6e7b0,#c9a23f 55%,#8a6a1c);color:#111;font-size:20px;cursor:pointer;box-shadow:0 0 10px rgba(230,195,92,.25)}
+.vsBtn.on{background:linear-gradient(180deg,#ffb4b4,#d33);color:#fff;animation:pulse 1s infinite}
 .list{display:flex;flex-direction:column;gap:8px}
 .row{display:flex;align-items:center;gap:10px;padding:12px 12px 12px 14px;cursor:pointer}
 .row .nm{flex:1;min-width:0}
@@ -410,7 +417,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
     </div>
   </header>
   <div class="infoBar">
-    <span class="verPill" id="verPill">v2.4.9</span>
+    <span class="verPill" id="verPill">v2.5.0</span>
     <span class="clock" id="clock">--</span>
     <span class="syncPill" id="syncPill">☁ Sync बंद</span>
   </div>
@@ -442,9 +449,9 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
     <button class="sortBtn" id="posterBtn" style="display:none">🖼 Poster</button>
     <button class="sortBtn" id="sortBtn">क्रम: अ-ज्ञ ⇅</button>
   </div>
-  <input class="search" id="search" type="search" placeholder="🔍  प्रोडक्ट खोजें…" autocomplete="off">
+  <div class="searchRow"><input class="search" id="search" type="search" placeholder="🔍  प्रोडक्ट खोजें… या 🎙 दबाकर बोलें" autocomplete="off"><button class="vsBtn" id="vsBtn" aria-label="बोलकर खोजें">🎙</button></div>
   <div class="list" id="list"></div>
-  <div class="ver" id="ver">VOICE RATE v2.4.9 · Ankush New Vision</div>
+  <div class="ver" id="ver">VOICE RATE v2.5.0 · Ankush New Vision</div>
 </div>
 
 <div class="bottomBar" id="bottomBar">
@@ -457,7 +464,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
 
 <script>
 'use strict';
-const APP_VERSION = 'v2.4.9';
+const APP_VERSION = 'v2.5.0';
 
 // ===================== CORE-START (parsing + matching, no DOM) =====================
 const HI_NUMS = ['एक','दो','तीन','चार','पांच','छह','सात','आठ','नौ','दस','ग्यारह','बारह','तेरह','चौदह','पंद्रह','सोलह','सत्रह','अठारह','उन्नीस','बीस',
@@ -1038,10 +1045,12 @@ For each product:
 - unit: what the rate is per — one of किलो, लीटर, पैकेट, नग, ग्राम, दर्जन, बोरी, डिब्बा, बोतल, बॉक्स — or "" if not said. "45 रुपये किलो" or "1 किलो 45" → किलो. A pack size such as "500 ग्राम" is part of the name, not the unit.
 ${NUM_HELP}
 RATE NUMBERS NEED EXTRA CARE: listen to the whole number word before writing digits. Close pairs that are easy to confuse: चवालीस/चौवालीस = 44 but पैंतालीस = 45; Marathi चव्वेचाळीस/चौरेचाळीस = 44 but पंचेचाळीस = 45; तैंतालीस = 43, छियालीस = 46; चौंतीस = 34, पैंतीस = 35; चौवन = 54, पचपन = 55; चौहत्तर = 74, पचहत्तर = 75; बावन = 52, बासठ = 62; अड़तालीस = 48, अट्ठावन = 58. Take the rate ONLY from the new audio — never from the voice examples, from KNOWN PRODUCTS, or from a rate said for another item, and never round or "correct" it.
+- NAME = WHAT HE SAID: name must be the words he actually spoke for this item (the same words as in heard). NEVER put a different product from KNOWN PRODUCTS or MARKET BRANDS in name because it shares a word (चॉकलेट/बिस्किट/तेल) or the rate looks similar; if he said an unknown name, write that unknown name and match = "". Flavour words are often part of candy/chocolate names: खरबूज, आंबा/आम/मँगो, कच्चा आम, संत्रा/ऑरेंज, पान, इलायची, स्ट्रॉबेरी, गुलाब, लिची, पेरू, चिंच/इमली, कॉफी.
+- alts: if you are not sure of the name, up to 2 other ways the spoken name could be heard (e.g. ["खरबूज चॉकलेट"]); otherwise [].
 - said: the rate words for this item exactly as he spoke them, not converted (e.g. "चवालीस रुपये", "चव्वेचाळीस", "साडे बावन्न", "44 रुपये"); "" if no rate. sell/buy must equal what said means.
 Never invent products or numbers. If a rate for an item was not said, use null.
 heard: the exact transcript of what he said, in Devanagari.
-Return ONLY JSON: {"heard": string, "items": [{"name": string, "match": string, "sell": number|null, "buy": number|null, "unit": string, "said": string}]}
+Return ONLY JSON: {"heard": string, "items": [{"name": string, "match": string, "sell": number|null, "buy": number|null, "unit": string, "said": string, "alts": [string]}]}
 
 MARKET BRANDS: names of real Indian grocery brands. If a spoken product name sounds like one of these (even if said unclearly, with a Marathi/Hindi accent, or split into two words like "एक लेयर्स"), write that brand's correct spelling from this list in name. Only use a brand when it really sounds like it; otherwise write what he said.
 ${marketBrandList()}
@@ -1243,7 +1252,7 @@ async function gemListen(wav,mode,log){
   const text=await gemAsk(parts,log||null,t=>{ const j=parseJsonLoose(t); return !!(j&&Array.isArray(j.items)); });
   const j=parseJsonLoose(text);
   if(!j) throw {kind:'parse',body:text};
-  const items=(Array.isArray(j.items)?j.items:[]).map(x=>({name:cleanName(x.name,j.heard),match:cleanName(x.match,''),sell:num(x.sell),buy:num(x.buy),unit:normUnit(x.unit),said:String(x.said||'').trim()})).filter(x=>x.name||x.match);
+  const items=(Array.isArray(j.items)?j.items:[]).map(x=>({name:cleanName(x.name,j.heard),match:cleanName(x.match,''),sell:num(x.sell),buy:num(x.buy),unit:normUnit(x.unit),said:String(x.said||'').trim(),alts:(Array.isArray(x.alts)?x.alts:[]).map(a=>cleanName(a,j.heard)).filter(a=>a&&rawKey(a)!==rawKey(x.name)).slice(0,2)})).filter(x=>x.name||x.match);
   S.gUses=(S.gUses||0)+1; save();
   return {heard:String(j.heard||'').trim(),items};
 }
@@ -1370,6 +1379,8 @@ function extraWords(heard,cand){
   const a=phoKey(sig(heard).core).replace(/ /g,''), b=phoKey(sig(cand).core).replace(/ /g,'');
   if(a&&b&&a.length>=5&&1-lev(a,b)/Math.max(a.length,b.length)>=.85) return [];   // सिर्फ़ लिखावट अलग ("कैरी बैग" = "कैरीबॅक")
   if(H.length===1&&C.length===1) return [];                                          // एक शब्द = दूसरी भाषा (शक्कर = साखर)
+  const jk=A=>A.filter(x=>!x.gen).map(x=>x.k).join(''), ja=jk(H), jb=jk(C);
+  if(ja&&jb&&ja.length>=5&&1-lev(ja,jb)/Math.max(ja.length,jb.length)>=.85) return [];   // "पारलेजी बिस्किट" = "पारले जी"
   return H.filter(x=>!x.gen&&!C.some(y=>wordSame(x,y))).map(x=>x.k);
 }
 function nameFits(heard,p){ return nameOk(heard,p)&&!extraWords(heard,p.name).length; }
@@ -1524,7 +1535,7 @@ async function finishRec(st){
   await runAI(wav,st.mode);
 }
 const AI_DEADLINE=80000;
-async function runAI(wav,mode){
+async function runAI(wav,mode,opt){
   aiBusy=true; $('micBtn').classList.add('busy');
   aiCtl=new AbortController();
   const ctl=aiCtl, t0=Date.now();
@@ -1540,6 +1551,7 @@ async function runAI(wav,mode){
     S.gLastLog=tl.slice(-8); save();
     if(+sec>=10){ const why=tl.filter(x=>/✖|⏳|↪/.test(x)).slice(-3).map(x=>x.replace(/ · cfg \d+/,'').slice(0,70)).join(' | '); if(why) $('engLbl').textContent+=' · देर: '+why; }
     handleAI(r,mode);
+    if(opt&&opt.search){ const it=(r.items||[])[0]; const p=it?resolveProduct(it,true):null; $('search').value=p?p.name:(it?(it.name||it.match):''); renderList(); try{ $('search').scrollIntoView({behavior:'smooth',block:'start'}); }catch(e){} }
   }catch(err){
     const s2=err&&err.status;
     if(err&&err.kind==='http'&&(s2===401||s2===403||(s2===400&&/API key|API_KEY/i.test(err.body||'')))){ gemDown=true; renderEngine(); }
@@ -1593,7 +1605,9 @@ function handleAI(r,mode){
       it.heardName=hn;
       const base=it.name||it.match; if(!base||rawKey(hn)===rawKey(base)) return;
       const ex=extraWords(hn,base), back=extraWords(base,hn);
-      if(ex.length&&!back.length) it.name=hn;              // सुने में ज़्यादा मुख्य शब्द (brand) और कुछ कम नहीं → पूरा सुना नाम
+      if(ex.length&&!back.length) it.name=hn;
+      else if(it.name&&(brandClash(hn,it.name)||(ex.length&&back.length))){   // सुना "खाईस चॉकलेट", Gemini ने लिखा "मेलडी चॉकलेट" → जो सुना वही, Gemini वाला सिर्फ़ सुझाव
+        it.guess=it.name; it.name=hn; if(it.match&&!nameFits(hn,{name:it.match})) it.match=''; }              // सुने में ज़्यादा मुख्य शब्द (brand) और कुछ कम नहीं → पूरा सुना नाम
     }); }
   // मालिक: लिस्ट में न मिला नाम (रेट नहीं बोला) = नया प्रोडक्ट जोड़ना है → ✔ list में नई row, रेट माँगो ("लिस्ट में नहीं" नहीं)
   const newNoRate=(mode==='set'&&isOwner())?items.filter(it=>!it.sell&&!it.buy&&!resolveProduct(it,false)&&!(it.name&&(()=>{ const b=brandSuggest(it.name); return b&&b.sure&&resolveProduct({name:b.name,match:''},false); })())):[];
@@ -1606,7 +1620,7 @@ function handleAI(r,mode){
         if(b){ const q=resolveProduct({name:b.name,match:''},false);
           if(b.sure){ it.name=b.name; bNote=b.from; p=q; }        // बाज़ार वाले नाम की दूसरी लिखावट → सही नाम
           else bs={from:b.from,canon:b.canon,name:b.name,pid:q?q.id:''}; } }
-      const row={heardName:it.heardName||'',brandSug:bs,brandFix:bNote&&!p?bNote:'',name:it.name||it.match,aiName:it.name||it.match,fixFrom:it.fixed||'',notOf:(!p&&it.rejected)||'',rateFix:it.rateFix||null,rateQ:it.rateQ||null,said:it.said||'',sell:it.sell,buy:it.buy,unit:it.unit||'',pid:p?p.id:''};
+      const row={guess:it.guess||'',alts:it.alts||[],heardName:it.heardName||'',brandSug:bs,brandFix:bNote&&!p?bNote:'',name:it.name||it.match,aiName:it.name||it.match,fixFrom:it.fixed||'',notOf:(!p&&(it.rejected||it.guess))||'',rateFix:it.rateFix||null,rateQ:it.rateQ||null,said:it.said||'',sell:it.sell,buy:it.buy,unit:it.unit||'',pid:p?p.id:''};
       const dup=row.pid?rows.findIndex(x=>x.pid===row.pid):-1;      // एक ही प्रोडक्ट दो बार → आखिरी वाला
       if(dup>=0) rows[dup]=row; else rows.push(row);
     });
@@ -1640,6 +1654,14 @@ function openConfirm(heard,rows){
   // बोलने के 2 सेकंड बाद अपने आप Save (सब ठीक हो तो); छूने पर रुक जाता है
   const bigJump=rows.find(r=>{ const p=r.pid?findById(r.pid):null; return p&&r.sell&&p.rate&&Math.abs(r.sell-p.rate)/p.rate>0.35; });
   const sizeQ=rows.find(r=>!r.pid&&DB.products.some(x=>baseName(x.name)===baseName(r.name)||(coreName(x.name)&&coreName(x.name)===coreName(r.name))));
+  // पक्का नहीं: सुना नाम चुने प्रोडक्ट से अलग, Gemini का अलग अंदाज़ा, या दूसरे संभव नाम
+  const unsure=r=>{ const p=r.pid?findById(r.pid):null;
+    if(p&&r.heardName&&!r.fixFrom&&!r.userPick&&(extraWords(r.heardName,p.name).length||extraWords(p.name,r.heardName).length||brandClash(r.heardName,p.name))) return 'सुना "'+r.heardName+'", पर चुना "'+p.name+'" — पक्का नहीं';
+    if(!p&&r.guess) return '"'+r.name+'" नया प्रोडक्ट माना। क्या आपका मतलब "'+r.guess+'" था? तो 🤔 दबाएँ';
+    if(!p&&(r.alts||[]).length) return '"'+r.name+'" पक्का नहीं — या "'+r.alts[0]+'"? 🤔 दबाकर चुनें';
+    return ''; };
+  const uQ=rows.map(unsure).find(Boolean);
+  if(uQ){ const b=$('cAuto'); if(b){ b.style.display='block'; b.style.color='#ff9b9b'; b.textContent='⚠ '+uQ+' — सही है तो ✔ Save'; } return; }
   const rQ=rows.find(r=>!r.sell&&!(r.buy&&r.pid));
   if(rQ){ const b=$('cAuto'); if(b){ b.style.display='block'; b.style.color='var(--gold1)'; b.textContent='➕ "'+rQ.name+'" लिस्ट में नया जुड़ेगा — बिक्री रेट डालें और ✔ Save (या 🎙 फिर से नाम + रेट बोलें)'; } }
   const bQ=rows.find(r=>!r.pid&&r.brandSug);
@@ -1675,7 +1697,10 @@ function rowDiff(row){
   const bsx=(!p&&row.brandSug)?'<div style="margin-bottom:5px"><button class="btn gold" data-bs="1" style="padding:6px 10px;font-size:12.5px">💡 बाज़ार का नाम: '+esc(row.brandSug.name)+(row.brandSug.pid?' (आपकी list में)':'')+' — यही?</button></div>'
     :(row.brandFix?'<div style="color:var(--gold1);margin-bottom:3px">💡 "'+esc(row.brandFix)+'" → बाज़ार का सही नाम लिखा</div>':'');
   const hx=(row.heardName&&(p?rawKey(p.name)!==rawKey(row.heardName):rawKey(row.name)!==rawKey(row.heardName)))?'<div style="margin-bottom:5px"><button class="btn silver" data-hn="1" style="padding:6px 10px;font-size:12.5px">👂 सुना: "'+esc(row.heardName)+'" — यही नया प्रोडक्ट</button></div>':'';
-  return said+fx+nf+bsx+hx+rowDiff0(row,p);
+  const gp=row.guess?DB.products.find(x=>rawKey(x.name)===rawKey(row.guess)):null;
+  const gx=(!p&&row.guess)?'<div style="margin-bottom:5px"><button class="btn ghost" data-guess="1" style="padding:6px 10px;font-size:12.5px">🤔 क्या आपका मतलब: '+esc(row.guess)+(gp?' (अभी ₹'+fmtRate(gp.rate)+')':'')+'?</button></div>':'';
+  const ax=(row.alts||[]).filter(a=>rawKey(a)!==rawKey(p?p.name:row.name)).map((a,i)=>'<button class="btn ghost" data-alt="'+i+'" style="padding:6px 10px;font-size:12.5px;margin:0 6px 5px 0">🤔 या: '+esc(a)+'</button>').join('');
+  return said+fx+nf+bsx+hx+gx+(ax?'<div>'+ax+'</div>':'')+rowDiff0(row,p);
 }
 function rowDiff0(row,p){
   if(p&&!row.sell&&row.buy) return 'सिर्फ खरीद रेट: '+(p.buy?'<s>₹'+fmtRate(p.buy)+'</s> → ':'')+'<b>₹'+fmtRate(row.buy)+'</b> · बिक्री ₹'+fmtRate(p.rate)+' वही रहेगा';
@@ -1842,6 +1867,12 @@ function drawConfirm(){
     row.pid=el.value; row.userPick=!!el.value; drawConfirm();
   };
   box.onclick=e=>{
+    const gb=e.target.closest('[data-guess]');
+    if(gb){ const row=P.rows[+gb.closest('.cRow').dataset.i]; const q=DB.products.find(x=>rawKey(x.name)===rawKey(row.guess));
+      if(q){ row.pid=q.id; row.userPick=true; } else { row.name=row.guess; row.pid=''; } row.notOf=''; row.guess=''; drawConfirm(); return; }
+    const ab=e.target.closest('[data-alt]');
+    if(ab){ const row=P.rows[+ab.closest('.cRow').dataset.i]; const a=(row.alts||[])[+ab.dataset.alt]; if(!a) return;
+      const q=resolveProduct({name:a,match:''},false); row.name=a; row.pid=q?q.id:''; row.userPick=!!q; row.notOf=''; row.alts=row.alts.filter(x=>x!==a); drawConfirm(); return; }
     const hnb=e.target.closest('[data-hn]');
     if(hnb){ const row=P.rows[+hnb.closest('.cRow').dataset.i]; row.pid=''; row.userPick=false; row.name=row.heardName; row.notOf=''; drawConfirm(); return; }
     const bsb=e.target.closest('[data-bs]');
@@ -1894,6 +1925,23 @@ function saveRows(rows,heard){
   speak(done.length<=3? done.map(said).join('। ')+(done.length===1?' सेव हुआ':', सेव हुए') : done.length+' रेट सेव हो गए');
 }
 
+// 🔍🎙 बोलकर खोजें (मालिक और स्टाफ दोनों) — नाम बोलें, भाव दिखे + लिस्ट में वही आइटम
+let vsRec=null;
+$('vsBtn').onclick=async()=>{
+  const b=$('vsBtn');
+  if(aiBusy){ if(aiCtl) aiCtl.abort('user'); return; }
+  if(vsRec&&recState===vsRec){ stopRec(); return; }
+  if(recState) return;
+  if(!gemReady()){ toast(S.gKey?'Gemini अभी नहीं चल रहा — नाम टाइप करके खोजें':'बोलकर खोजने के लिए ⚙ में Gemini key डालें'); $('search').focus(); return; }
+  $('heard').textContent='🔍 बोलिए: किस सामान का भाव देखना है?';
+  b.classList.add('on'); b.textContent='■';
+  vsRec=await recordStart({silence:1200,max:12000,onDone:async wav=>{
+    vsRec=null; b.classList.remove('on'); b.textContent='🎙';
+    if(!wav){ $('heard').textContent='कुछ सुनाई नहीं दिया — फिर 🎙 दबाएँ'; return; }
+    await runAI(wav,'ask',{search:true});
+  }});
+  if(!vsRec){ b.classList.remove('on'); b.textContent='🎙'; }
+};
 $('micBtn').onclick=()=>{
   if(aiBusy){ if(aiCtl) aiCtl.abort('user'); return; }
   if(recState){ stopRec(); return; }
