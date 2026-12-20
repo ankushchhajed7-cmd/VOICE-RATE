@@ -4,7 +4,9 @@
 <head>
 <!--
   VOICE RATE — Ankush Kirana
-  Version: v2.5.1  (20 Dec 2026)
+  Version: v2.5.2  (20 Dec 2026)
+  v2.5.2 — "Save हुए" card पर हर आइटम के पास ✎: तुरंत नाम, बिक्री/खरीद रेट, यूनिट बदलें, card पर "✔ बदला" + फिर बदलें + Undo;
+           गलत सुना पुराना नाम याद (अगली बार सीधे सही प्रोडक्ट); भाव वाले card और किस्मों की list पर भी ✎ (सिर्फ मालिक).
   v2.5.1 — आम नाम पूछें ("साबूदाना", "मूंग दाल") तो उस नाम वाली सारी किस्में भाव सहित, शब्द आगे-पीछे हों तब भी ("सेहत मूंग दाल"),
            बोलकर भी सारी सुनाता है; बोलकर/टाइप करके खोज में भी सारी किस्में; मालिक और स्टाफ दोनों.
   v2.5.0 — सुना नाम सबसे ऊपर: Gemini ने सुना "खाईस चॉकलेट" पर नाम में list का "मेलडी चॉकलेट" लिखा तो जो सुना वही, पुराना कभी नहीं बदलता;
@@ -338,6 +340,8 @@ body{
 .qItem{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(215,218,222,.15)}
 .qItem .n{font-weight:800;font-size:17px}
 .qItem .r{font-family:var(--serif);font-weight:900;font-size:24px}
+.qItem .qEd{flex:0 0 auto;width:38px;height:38px;border-radius:10px;border:1px solid rgba(230,195,92,.55);background:rgba(230,195,92,.12);color:var(--gold1);font-size:17px;cursor:pointer;margin-left:6px}
+.qItem .r{margin-left:auto}
 .qItem.miss .r{font-size:13px;color:#ffb3b3;font-family:var(--sans)}
 .row .s .buy{color:var(--silver2)}
 .buyLine{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}
@@ -420,7 +424,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
     </div>
   </header>
   <div class="infoBar">
-    <span class="verPill" id="verPill">v2.5.1</span>
+    <span class="verPill" id="verPill">v2.5.2</span>
     <span class="clock" id="clock">--</span>
     <span class="syncPill" id="syncPill">☁ Sync बंद</span>
   </div>
@@ -454,7 +458,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
   </div>
   <div class="searchRow"><input class="search" id="search" type="search" placeholder="🔍  प्रोडक्ट खोजें… या 🎙 दबाकर बोलें" autocomplete="off"><button class="vsBtn" id="vsBtn" aria-label="बोलकर खोजें">🎙</button></div>
   <div class="list" id="list"></div>
-  <div class="ver" id="ver">VOICE RATE v2.5.1 · Ankush New Vision</div>
+  <div class="ver" id="ver">VOICE RATE v2.5.2 · Ankush New Vision</div>
 </div>
 
 <div class="bottomBar" id="bottomBar">
@@ -467,7 +471,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
 
 <script>
 'use strict';
-const APP_VERSION = 'v2.5.1';
+const APP_VERSION = 'v2.5.2';
 
 // ===================== CORE-START (parsing + matching, no DOM) =====================
 const HI_NUMS = ['एक','दो','तीन','चार','पांच','छह','सात','आठ','नौ','दस','ग्यारह','बारह','तेरह','चौदह','पंद्रह','सोलह','सत्रह','अठारह','उन्नीस','बीस',
@@ -1642,21 +1646,21 @@ function showRates(items){
   items.forEach(it=>{ const nm=it.heardName||it.name||it.match, fam=familyOf(nm), p=resolveProduct(it,true);
     if(fam.length>=2) out.push({it,fam,label:nm}); else out.push({it,p:p||fam[0]||null}); });
   if(out.length===1&&out[0].fam){ const F=out[0].fam, L=out[0].label;
-    showResult(`<span class="rTag ask">आज का भाव · ${esc(L)} की ${F.length} किस्में</span><div class="qList">${F.map(p=>`<div class="qItem" data-say="${p.id}"><div class="n">${esc(p.name)}</div><div class="r goldText">₹${fmtRate(p.rate)}<small style="font-size:12px;color:var(--silver3)">${p.unit?' /'+esc(p.unit):''}</small></div></div>`).join('')}</div>`);
+    showResult(`<span class="rTag ask">आज का भाव · ${esc(L)} की ${F.length} किस्में</span><div class="qList">${F.map(p=>`<div class="qItem" data-say="${p.id}"><div class="n">${esc(p.name)}</div><div class="r goldText">₹${fmtRate(p.rate)}<small style="font-size:12px;color:var(--silver3)">${p.unit?' /'+esc(p.unit):''}</small></div>${isOwner()?`<button class="qEd" data-act="edit" data-id="${p.id}" aria-label="बदलें">✎</button>`:''}</div>`).join('')}</div>`);
     speak(L+' की '+F.length+' किस्में: '+F.map(rateLine).join('। ')); return; }
   if(out.some(x=>x.fam)){
     showResult(`<span class="rTag ask">आज का भाव</span><div class="qList">${out.map(x=>x.fam
-      ?`<div class="rOld" style="margin:6px 0 2px;font-weight:700">${esc(x.label)} की ${x.fam.length} किस्में</div>`+x.fam.map(p=>`<div class="qItem" data-say="${p.id}"><div class="n">${esc(p.name)}</div><div class="r goldText">₹${fmtRate(p.rate)}<small style="font-size:12px;color:var(--silver3)">${p.unit?' /'+esc(p.unit):''}</small></div></div>`).join('')
-      :x.p?`<div class="qItem" data-say="${x.p.id}"><div class="n">${esc(x.p.name)}</div><div class="r goldText">₹${fmtRate(x.p.rate)}<small style="font-size:12px;color:var(--silver3)">${x.p.unit?' /'+esc(x.p.unit):''}</small></div></div>`
+      ?`<div class="rOld" style="margin:6px 0 2px;font-weight:700">${esc(x.label)} की ${x.fam.length} किस्में</div>`+x.fam.map(p=>`<div class="qItem" data-say="${p.id}"><div class="n">${esc(p.name)}</div><div class="r goldText">₹${fmtRate(p.rate)}<small style="font-size:12px;color:var(--silver3)">${p.unit?' /'+esc(p.unit):''}</small></div>${isOwner()?`<button class="qEd" data-act="edit" data-id="${p.id}" aria-label="बदलें">✎</button>`:''}</div>`).join('')
+      :x.p?`<div class="qItem" data-say="${x.p.id}"><div class="n">${esc(x.p.name)}</div><div class="r goldText">₹${fmtRate(x.p.rate)}<small style="font-size:12px;color:var(--silver3)">${x.p.unit?' /'+esc(x.p.unit):''}</small></div>${isOwner()?`<button class="qEd" data-act="edit" data-id="${x.p.id}" aria-label="बदलें">✎</button>`:''}</div>`
       :`<div class="qItem miss"><div class="n">${esc(x.it.name||x.it.match)}</div><div class="r">लिस्ट में नहीं</div></div>`).join('')}</div>`);
     const miss=out.filter(x=>!x.fam&&!x.p).map(x=>x.it.name||x.it.match); if(miss.length&&isStaff()) miss.forEach(n=>Missed.report(n));
     speak(out.map(x=>x.fam?x.label+' की '+x.fam.length+' किस्में: '+x.fam.map(rateLine).join(', '):x.p?rateLine(x.p):(x.it.name||x.it.match)+' लिस्ट में नहीं'+(isStaff()?', मालिक को बता दिया':'')).join('। ')); return; }
   if(out.length===1 && !out[0].p){ const n=out[0].it.name||out[0].it.match; if(isStaff()) Missed.report(n);
     showResult(`<span class="rTag miss">लिस्ट में नहीं</span><div class="rName">"${esc(n)}"</div><div class="rOld">${isStaff()?'📝 मालिक को बता दिया — वे रेट डालेंगे':'यह प्रोडक्ट लिस्ट में नहीं मिला'}</div>`);
     speak(n+' लिस्ट में नहीं है'+(isStaff()?', मालिक को बता दिया':'')); return; }
-  if(out.length===1 && out[0].p){ const p=out[0].p; showResult(cardFor(p,'आज का भाव','ask',`<div class="rOld">अपडेट: ${esc(ago(p.updated))}</div><div class="rBtns"><button class="btn ghost" data-say="${p.id}">🔊 फिर से सुनें</button></div>`)); sayRate(p); return; }
+  if(out.length===1 && out[0].p){ const p=out[0].p; showResult(cardFor(p,'आज का भाव','ask',`<div class="rOld">अपडेट: ${esc(ago(p.updated))}</div><div class="rBtns"><button class="btn ghost" data-say="${p.id}">🔊 फिर से सुनें</button>${isOwner()?`<button class="btn ghost" data-act="edit" data-id="${p.id}">✎ बदलें</button>`:''}</div>`)); sayRate(p); return; }
   showResult(`<span class="rTag ask">आज का भाव</span><div class="qList">${out.map(x=>x.p
-    ?`<div class="qItem" data-say="${x.p.id}"><div class="n">${esc(x.p.name)}</div><div class="r goldText">₹${fmtRate(x.p.rate)}<small style="font-size:12px;color:var(--silver3)">${x.p.unit?' /'+esc(x.p.unit):''}</small></div></div>`
+    ?`<div class="qItem" data-say="${x.p.id}"><div class="n">${esc(x.p.name)}</div><div class="r goldText">₹${fmtRate(x.p.rate)}<small style="font-size:12px;color:var(--silver3)">${x.p.unit?' /'+esc(x.p.unit):''}</small></div>${isOwner()?`<button class="qEd" data-act="edit" data-id="${x.p.id}" aria-label="बदलें">✎</button>`:''}</div>`
     :`<div class="qItem miss"><div class="n">${esc(x.it.name||x.it.match)}</div><div class="r">लिस्ट में नहीं</div></div>`).join('')}</div>`);
   const miss=out.filter(x=>!x.p).map(x=>x.it.name||x.it.match);
   if(miss.length&&isStaff()) miss.forEach(n=>Missed.report(n));
@@ -1937,7 +1941,8 @@ function saveRows(rows,heard){
   commit(); renderAll();
   showResult(`<span class="rTag upd">✔ ${done.length} रेट Save हुए</span><div class="qList">${done.map(d=>`
     <div class="qItem"><div class="n">${esc(d.p.name)}${d.isNew?' <span class="badgeNew">NEW</span>':''}<div style="font-size:11.5px;color:var(--muted);font-weight:500">${d.isNew?'नया जुड़ा':(!d.sellSet&&d.buySet?'सिर्फ खरीद रेट बदला · बिक्री वही':(d.old===d.p.rate?'रेट वही':'पुराना ₹'+fmtRate(d.old)+' हटाया'))}</div>${d.p.buy?'<div class="buyLine"><span class="buyTag sm">खरीद ₹'+fmtRate(d.p.buy)+'</span></div>':''}</div>
-    <div class="r goldText">₹${fmtRate(d.p.rate)}<small style="font-size:12px;color:var(--silver3)">${d.p.unit?' /'+esc(d.p.unit):''}</small></div></div>`).join('')}</div>
+    <div class="r goldText">₹${fmtRate(d.p.rate)}<small style="font-size:12px;color:var(--silver3)">${d.p.unit?' /'+esc(d.p.unit):''}</small></div><button class="qEd" data-act="edit" data-id="${d.p.id}" aria-label="बदलें">✎</button></div>`).join('')}</div>
+    <div class="rOld" style="margin-top:6px">कुछ गलत हो तो ✎ दबाकर तुरंत नाम, रेट, खरीद रेट या यूनिट बदलें</div>
     <div class="rBtns"><button class="btn ghost" data-act="undo">↩ Undo</button></div>`);
   // जो डाला वही बोलो: बिक्री → बिक्री, खरीद → खरीदी, दोनों → दोनों
   const said=d=>{ const p=d.p, u=p.unit?' '+p.unit:'';
@@ -2046,7 +2051,7 @@ function closeModal(){$('modalBg').classList.remove('show')}
 $('modalBg').addEventListener('click',e=>{if(e.target.id==='modalBg'&&!$('modal').dataset.lock) closeModal()});
 function unitSelect(v){return `<select id="fUnit">${UNITS.map(u=>`<option value="${u}" ${u===(v||'')?'selected':''}>${u||'— (बिना यूनिट)'}</option>`).join('')}</select>`}
 
-function editModal(p,preName){
+function editModal(p,preName,onDone){
   const isNewP=!p;
   p=p||{name:preName||'',rate:'',unit:'',aliases:[]};
   const others=DB.products.filter(x=>x.id!==p.id).sort((a,b)=>a.name.localeCompare(b.name,'hi'));
@@ -2082,8 +2087,9 @@ function editModal(p,preName){
       real.name=name;
       if(real.rate!==rate||real.unit!==unit){ real.rate=rate; real.updated=Date.now(); }
       real.unit=unit; real.buy=buy||undefined; real.aliases=aliases.filter(a=>rawKey(a)!==rawKey(name)); real.seen=true;
-      if(rawKey(oldName)!==rawKey(name)) addFix(real,oldName);   // पुराना (गलत) नाम सिर्फ हूबहू मिलान के लिए
+      if(rawKey(oldName)!==rawKey(name)&&addFix(real,oldName,true)){ real.fixU=real.fixU||[]; if(!real.fixU.some(f=>rawKey(f)===rawKey(oldName))) real.fixU.push(oldName); }   // पुराना (गलत सुना) नाम → आपने खुद सुधारा, अगली बार हूबहू वही सुने तो यही
       toast('✔ Save हुआ');
+      commit(); closeModal(); renderAll(); if(onDone) onDone(real); return;
     }
     commit(); closeModal(); renderAll();
   };
@@ -2773,14 +2779,21 @@ $('list').onclick=e=>{
   const row=e.target.closest('.row'); if(!row) return;
   const p=findById(row.dataset.id); if(!p) return;
   if(isNew(p)&&isOwner()){ p.seen=true; save(); }
-  showResult(cardFor(p,'आज का भाव','ask',`<div class="rOld">अपडेट: ${esc(ago(p.updated))}</div>`)); sayRate(p);
+  showResult(cardFor(p,'आज का भाव','ask',`<div class="rOld">अपडेट: ${esc(ago(p.updated))}</div>${isOwner()?`<div class="rBtns"><button class="btn ghost" data-act="edit" data-id="${p.id}">✎ बदलें</button></div>`:''}`)); sayRate(p);
   window.scrollTo({top:0,behavior:'smooth'});
 };
 $('result').onclick=e=>{
   const b=e.target.closest('[data-act],[data-say]'); if(!b) return;
-  if(b.dataset.say){ const p=findById(b.dataset.say); if(p){ showResult(cardFor(p,'आज का भाव','ask',`<div class="rOld">अपडेट: ${esc(ago(p.updated))}</div>`)); sayRate(p);} return; }
+  if(b.dataset.say){ const p=findById(b.dataset.say); if(p){ showResult(cardFor(p,'आज का भाव','ask',`<div class="rOld">अपडेट: ${esc(ago(p.updated))}</div>${isOwner()?`<div class="rBtns"><button class="btn ghost" data-act="edit" data-id="${p.id}">✎ बदलें</button></div>`:''}`)); sayRate(p);} return; }
   if(b.dataset.act==='undo') undoLast();
+  if(b.dataset.act==='edit'){ const p=findById(b.dataset.id); if(p&&isOwner()) editModal(p,null,afterCardEdit); }
 };
+// card से बदला → वही card नए नाम/रेट के साथ, फिर बदलें + Undo
+function afterCardEdit(p){
+  if(!p) return;
+  showResult(cardFor(p,'✔ बदला','upd',`${p.buy&&isOwner()?'<div class="rOld">खरीद ₹'+fmtRate(p.buy)+'</div>':''}<div class="rBtns"><button class="btn ghost" data-act="edit" data-id="${p.id}">✎ फिर बदलें</button><button class="btn ghost" data-act="undo">↩ Undo</button></div>`));
+  sayRate(p);
+}
 
 // ---------------- boot ----------------
 (function boot(){
