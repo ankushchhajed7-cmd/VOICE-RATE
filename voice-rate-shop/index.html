@@ -4,7 +4,9 @@
 <head>
 <!--
   VOICE RATE — Ankush Kirana
-  Version: v2.5.4  (20 Dec 2026)
+  Version: v2.5.5  (21 Dec 2026)
+  v2.5.5 — नाम के box में English टाइप: बाज़ार का brand (Vicco, Dettol, Colgate, Surf Excel…) सबसे पहले सही नाम (विको, डेटॉल…), Vico/Detol जैसी
+           लिखावट भी; आम English शब्द (powder → पावडर, oil, paste…); आख़िरी स्वर वही (Vicco → …को, …का नहीं); अपना सुझाव कभी नहीं कटता.
   v2.5.4 — ⚙ से '🧞 SAMU JINN से जोड़ें' बटन हटाया (SAMU JINN बंद); बाकी app में कोई बदलाव नहीं
   v2.5.3 — मालिक के भाव/खोज वाले card, किस्मों की list और Save card पर खरीद रेट + मार्जिन भी (हरे डिब्बे में); स्टाफ फ़ोन पर कभी नहीं;
            खरीद रेट बोलकर नहीं सुनाता (दुकान में ग्राहक सुन सकते हैं).
@@ -474,7 +476,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
 
 <script>
 'use strict';
-const APP_VERSION = 'v2.5.4';
+const APP_VERSION = 'v2.5.5';
 
 // ===================== CORE-START (parsing + matching, no DOM) =====================
 const HI_NUMS = ['एक','दो','तीन','चार','पांच','छह','सात','आठ','नौ','दस','ग्यारह','बारह','तेरह','चौदह','पंद्रह','सोलह','सत्रह','अठारह','उन्नीस','बीस',
@@ -1415,7 +1417,7 @@ function numRuns(text){
 function heardHi(h){
   return String(h||'').split(/(\s+)/).map(w=>{ const n=normText(w); return n&&n.split(' ').some(x=>tokType(x))?'<b style="color:var(--gold1);font-style:normal">'+esc(w)+'</b>':esc(w); }).join('');
 }
-const MARKET_BRANDS='कम्फर्ट|कंफर्ट|कमफर्ट|comfort;उजाला|ujala;रॉबिन ब्लू|रॉबिन|robin blue;हेंको|हेन्को|henko;फेना|fena;सनलाइट|सनलाईट|sunlight;मास्टर|master;वीनस|venus;एक्लेयर्स|इक्लेयर्स|एक्लेर्स|इक्लेर्स|ऐक्लेयर्स|eclairs;कॅडबरी|कैडबरी|कॅडबरि|cadbury;डेअरी मिल्क|डेरी मिल्क|डेयरी मिल्क|dairy milk;पर्क|perk;फाईव स्टार|फाइव स्टार|five star;जेम्स|gems;बॉर्नव्हिटा|बोर्नविटा|बॉर्नविटा|bournvita;किटकॅट|किटकैट|kitkat;मंच|munch;बार वन|bar one;मिल्की बार|milkybar;नेस्ले|नेसले|nestle;मेलोडी|मेलडी|melody;मँगो बाईट|मैंगो बाइट|मॅंगो बाईट|mango bite;पॉपिन्स|पोपिन्स|poppins;किस्मी|kismi;पल्स|pulse;अल्पेनलिबे|अल्पेनलीबे|अल्पेन्लिबे|alpenliebe;सेंटर फ्रेश|सेंटरफ्रेश|center fresh;सेंटर फ्रूट|centre fruit;चुपा चुप्स|chupa chups;लंदन डेअरी|लंडन डेअरी|लंदन डेयरी|london dairy;अमूल|अमुल|amul;मदर डेअरी|मदर डेयरी|mother dairy;गोकुळ|गोकुल|gokul;चितळे|चितले|chitale;वारणा|warana;पारले|पार्ले|parle;पारले जी|पार्ले जी|parle g;हाईड अँड सीक|हाइड एंड सीक|hide and seek;मोनॅको|मोनाको|monaco;क्रॅकजॅक|क्रैकजैक|krackjack;मारी गोल्ड|मेरी गोल्ड|marie gold;गुड डे|गुडडे|good day;बॉर्बन|बोरबोन|बॉरबॉन|bourbon;ब्रिटानिया|ब्रिटानीया|britannia;टायगर|टाइगर|tiger;न्युट्रिचॉइस|न्यूट्री चॉइस|nutrichoice;मिल्क बिकीस|मिल्क बिकिस|milk bikis;जिम जॅम|जिम जैम|jim jam;ओरिओ|ओरियो|oreo;डार्क फॅन्टसी|डार्क फैंटसी|dark fantasy;सनफीस्ट|सनफिस्ट|sunfeast;बाउन्स|बाऊन्स|bounce;मॉम्स मॅजिक|मॉम्स मैजिक|moms magic;अनमोल|anmol;प्रिया गोल्ड|priyagold;कुरकुरे|कुरकुरें|kurkure;लेज|लेझ|lays;अंकल चिप्स|uncle chips;बिंगो|bingo;हल्दीराम|हल्दिराम|हल्दीरामस|haldiram;बिकाजी|बीकाजी|bikaji;बालाजी|balaji;चितळे बंधू|chitale bandhu;मॅगी|मैगी|मॅगि|maggi;यिप्पी|यिपी|yippee;टॉप रॅमन|टॉप रामेन|top ramen;चिंग्स|चिंग्ज|chings;नॉर|नोर|knorr;किसान|kissan;मॅगी सॉस|maggi sauce;फन फूडस|फन फुड्स|funfoods;टाटा|tata;टाटा टी|tata tea;रेड लेबल|red label;ताज महाल|ताजमहल|taj mahal;वाघ बकरी|वाघबकरी|wagh bakri;सोसायटी|सोसायटि|society;गिरनार|girnar;ब्रुक बॉण्ड|ब्रुक बॉन्ड|brooke bond;तीन पत्ती|3 पत्ती|teen patti;नेसकॅफे|नेस्कॅफे|नेसकैफे|nescafe;ब्रू|bru;हॉर्लिक्स|हॉरलिक्स|horlicks;बूस्ट|boost;कॉम्प्लान|complan;फ्रूटी|फ्रुटी|frooti;माझा|मॅजा|maaza;स्लाईस|स्लाइस|slice;थम्स अप|थम्सअप|thums up;कोका कोला|कोकाकोला|coca cola;पेप्सी|pepsi;स्प्राईट|स्प्राइट|sprite;माउंटन ड्यू|माऊंटन ड्यू|mountain dew;लिम्का|limca;फँटा|फैंटा|fanta;सेव्हन अप|7 अप|7up;रियल|real;ट्रॉपिकाना|tropicana;रसना|rasna;टँग|टैंग|tang;बिस्लेरी|बिसलेरी|bisleri;किन्ले|kinley;अक्वाफिना|aquafina;फॉर्च्यून|फॉर्चून|फोर्च्युन|fortune;सफोला|saffola;धारा|dhara;जेमिनी|gemini;सनड्रॉप|sundrop;तिरुपती|tirupati;पॅराशूट|पैराशूट|parachute;किंग्स|kings;रुची गोल्ड|ruchi gold;गोल्ड विनर|gold winner;आशीर्वाद|आशिर्वाद|aashirvaad;पिल्सबरी|pillsbury;अन्नपूर्णा|annapurna;शक्ति भोग|शक्तीभोग|shakti bhog;इंडिया गेट|india gate;दावत|daawat;कोहिनूर|kohinoor;राजधानी|rajdhani;एमडीएच|MDH|mdh;एवरेस्ट|एव्हरेस्ट|everest;बादशाह|badshah;कॅच|कैच|catch;सुहाना|suhana;प्रवीण|pravin;बेडेकर|bedekar;रामबंधू|राम बंधू|ram bandhu;गोवर्धन|govardhan;टाटा संपन्न|tata sampann;टाटा नमक|टाटा मीठ|tata salt;कॅप्टन कुक|कैप्टन कुक|captain cook;अन्नपूर्णा मीठ|annapurna salt;लक्स|lux;लाइफबॉय|लाईफबॉय|lifebuoy;डेटॉल|डेटोल|dettol;संतूर|santoor;सिंथॉल|सिंथोल|cinthol;गोदरेज|godrej;गोदरेज नंबर 1|godrej no 1;हमाम|हमम|hamam;पियर्स|pears;डव|dove;मेडिमिक्स|medimix;मार्गो|margo;रेक्सोना|rexona;विवेल|vivel;निरमा|nirma;व्हील|वील|wheel;सर्फ एक्सेल|सर्फ़ एक्सेल|surf excel;टाईड|टाइड|tide;एरियल|एरिअल|ariel;रिन|rin;घडी|घड़ी|ghadi;विम|vim;प्रिल|pril;एक्सो|exo;हार्पिक|harpic;लायझॉल|लाइज़ॉल|लायसोल|lizol;कॉलिन|colin;ओडोनिल|odonil;गुड नाईट|गुड नाइट|good knight;ऑल आऊट|ऑल आउट|all out;मॉर्टिन|मोर्टिन|mortein;हिट|hit;कोलगेट|colgate;पेप्सोडेंट|पेप्सोडेन्ट|pepsodent;क्लोज अप|क्लोजअप|close up;सेन्सोडाइन|sensodyne;डाबर|dabur;डाबर रेड|dabur red;मेसवाक|meswak;बबूल|babool;विको|vicco;पतंजली|patanjali;हिमालया|himalaya;क्लिनिक प्लस|clinic plus;सनसिल्क|sunsilk;हेड अँड शोल्डर्स|हेड एंड शोल्डर्स|head and shoulders;पँटीन|पैंटीन|pantene;चिक|chik;मीरा|meera;नायल|nyle;बजाज आलमंड|बजाज बादाम|bajaj almond;नवरत्न|navratna;केओ कार्पिन|keo karpin;डाबर आमला|dabur amla;पॉन्ड्स|पॉंड्स|ponds;फेअर अँड लव्हली|ग्लो अँड लव्हली|फेयर एंड लवली|glow and lovely;बोरोप्लस|boroplus;बोरोलीन|boroline;वॅसलीन|वैसलीन|vaseline;निव्हिया|निविया|nivea;विक्स|vicks;झंडू|zandu;अमृतांजन|amrutanjan;आयोडेक्स|iodex;व्हिस्पर|विस्पर|whisper;स्टेफ्री|stayfree;पॅम्पर्स|पैम्पर्स|pampers;हगीज|huggies;जॉन्सन|जॉनसन|johnson;जिलेट|gillette;सेव्हन ओ क्लॉक|7 o clock;एवरेडी|एव्हरेडी|eveready;निप्पो|nippo;होम लाइट्स|homelites;शिप|ship;सायकल अगरबत्ती|सायकल|cycle;मंगलदीप|mangaldeep;हरि दर्शन|hari darshan;झेड ब्लॅक|z black;केलॉग्स|kelloggs;चोकोज|chocos;सफोला ओट्स|saffola oats;क्वेकर|quaker;नूट्रेला|न्युट्रेला|nutrela;फॉर्च्यून सोया|fortune soya;गोवर्धन घी|govardhan ghee;नंदिनी|nandini;पतंजली घी|patanjali ghee;ड्रीम क्रीम|dream cream;टायगर क्रीम|tiger cream;हॅप्पी हॅप्पी|happy happy;ट्रीट|treat;कॉफी बाईट|coffee bite;लॅक्टो किंग|lacto king;डेअरी मिल्क सिल्क|dairy milk silk'.split(';').map(x=>x.split('|'));
+const MARKET_BRANDS='कम्फर्ट|कंफर्ट|कमफर्ट|comfort;उजाला|ujala;रॉबिन ब्लू|रॉबिन|robin blue;हेंको|हेन्को|henko;फेना|fena;सनलाइट|सनलाईट|sunlight;मास्टर|master;वीनस|venus;एक्लेयर्स|इक्लेयर्स|एक्लेर्स|इक्लेर्स|ऐक्लेयर्स|eclairs;कॅडबरी|कैडबरी|कॅडबरि|cadbury;डेअरी मिल्क|डेरी मिल्क|डेयरी मिल्क|dairy milk;पर्क|perk;फाईव स्टार|फाइव स्टार|five star;जेम्स|gems;बॉर्नव्हिटा|बोर्नविटा|बॉर्नविटा|bournvita;किटकॅट|किटकैट|kitkat;मंच|munch;बार वन|bar one;मिल्की बार|milkybar;नेस्ले|नेसले|nestle;मेलोडी|मेलडी|melody;मँगो बाईट|मैंगो बाइट|मॅंगो बाईट|mango bite;पॉपिन्स|पोपिन्स|poppins;किस्मी|kismi;पल्स|pulse;अल्पेनलिबे|अल्पेनलीबे|अल्पेन्लिबे|alpenliebe;सेंटर फ्रेश|सेंटरफ्रेश|center fresh;सेंटर फ्रूट|centre fruit;चुपा चुप्स|chupa chups;लंदन डेअरी|लंडन डेअरी|लंदन डेयरी|london dairy;अमूल|अमुल|amul;मदर डेअरी|मदर डेयरी|mother dairy;गोकुळ|गोकुल|gokul;चितळे|चितले|chitale;वारणा|warana;पारले|पार्ले|parle;पारले जी|पार्ले जी|parle g;हाईड अँड सीक|हाइड एंड सीक|hide and seek;मोनॅको|मोनाको|monaco;क्रॅकजॅक|क्रैकजैक|krackjack;मारी गोल्ड|मेरी गोल्ड|marie gold;गुड डे|गुडडे|good day;बॉर्बन|बोरबोन|बॉरबॉन|bourbon;ब्रिटानिया|ब्रिटानीया|britannia;टायगर|टाइगर|tiger;न्युट्रिचॉइस|न्यूट्री चॉइस|nutrichoice;मिल्क बिकीस|मिल्क बिकिस|milk bikis;जिम जॅम|जिम जैम|jim jam;ओरिओ|ओरियो|oreo;डार्क फॅन्टसी|डार्क फैंटसी|dark fantasy;सनफीस्ट|सनफिस्ट|sunfeast;बाउन्स|बाऊन्स|bounce;मॉम्स मॅजिक|मॉम्स मैजिक|moms magic;अनमोल|anmol;प्रिया गोल्ड|priyagold;कुरकुरे|कुरकुरें|kurkure;लेज|लेझ|lays;अंकल चिप्स|uncle chips;बिंगो|bingo;हल्दीराम|हल्दिराम|हल्दीरामस|haldiram;बिकाजी|बीकाजी|bikaji;बालाजी|balaji;चितळे बंधू|chitale bandhu;मॅगी|मैगी|मॅगि|maggi;यिप्पी|यिपी|yippee;टॉप रॅमन|टॉप रामेन|top ramen;चिंग्स|चिंग्ज|chings;नॉर|नोर|knorr;किसान|kissan;मॅगी सॉस|maggi sauce;फन फूडस|फन फुड्स|funfoods;टाटा|tata;टाटा टी|tata tea;रेड लेबल|red label;ताज महाल|ताजमहल|taj mahal;वाघ बकरी|वाघबकरी|wagh bakri;सोसायटी|सोसायटि|society;गिरनार|girnar;ब्रुक बॉण्ड|ब्रुक बॉन्ड|brooke bond;तीन पत्ती|3 पत्ती|teen patti;नेसकॅफे|नेस्कॅफे|नेसकैफे|nescafe;ब्रू|bru;हॉर्लिक्स|हॉरलिक्स|horlicks;बूस्ट|boost;कॉम्प्लान|complan;फ्रूटी|फ्रुटी|frooti;माझा|मॅजा|maaza;स्लाईस|स्लाइस|slice;थम्स अप|थम्सअप|thums up;कोका कोला|कोकाकोला|coca cola;पेप्सी|pepsi;स्प्राईट|स्प्राइट|sprite;माउंटन ड्यू|माऊंटन ड्यू|mountain dew;लिम्का|limca;फँटा|फैंटा|fanta;सेव्हन अप|7 अप|7up;रियल|real;ट्रॉपिकाना|tropicana;रसना|rasna;टँग|टैंग|tang;बिस्लेरी|बिसलेरी|bisleri;किन्ले|kinley;अक्वाफिना|aquafina;फॉर्च्यून|फॉर्चून|फोर्च्युन|fortune;सफोला|saffola;धारा|dhara;जेमिनी|gemini;सनड्रॉप|sundrop;तिरुपती|tirupati;पॅराशूट|पैराशूट|parachute;किंग्स|kings;रुची गोल्ड|ruchi gold;गोल्ड विनर|gold winner;आशीर्वाद|आशिर्वाद|aashirvaad;पिल्सबरी|pillsbury;अन्नपूर्णा|annapurna;शक्ति भोग|शक्तीभोग|shakti bhog;इंडिया गेट|india gate;दावत|daawat;कोहिनूर|kohinoor;राजधानी|rajdhani;एमडीएच|MDH|mdh;एवरेस्ट|एव्हरेस्ट|everest;बादशाह|badshah;कॅच|कैच|catch;सुहाना|suhana;प्रवीण|pravin;बेडेकर|bedekar;रामबंधू|राम बंधू|ram bandhu;गोवर्धन|govardhan;टाटा संपन्न|tata sampann;टाटा नमक|टाटा मीठ|tata salt;कॅप्टन कुक|कैप्टन कुक|captain cook;अन्नपूर्णा मीठ|annapurna salt;लक्स|lux;लाइफबॉय|लाईफबॉय|lifebuoy;डेटॉल|डेटोल|dettol;संतूर|santoor;सिंथॉल|सिंथोल|cinthol;गोदरेज|godrej;गोदरेज नंबर 1|godrej no 1;हमाम|हमम|hamam;पियर्स|pears;डव|dove;मेडिमिक्स|medimix;मार्गो|margo;रेक्सोना|rexona;विवेल|vivel;निरमा|nirma;व्हील|वील|wheel;सर्फ एक्सेल|सर्फ़ एक्सेल|surf excel;टाईड|टाइड|tide;एरियल|एरिअल|ariel;रिन|rin;घडी|घड़ी|ghadi;विम|vim;प्रिल|pril;एक्सो|exo;हार्पिक|harpic;लायझॉल|लाइज़ॉल|लायसोल|lizol;कॉलिन|colin;ओडोनिल|odonil;गुड नाईट|गुड नाइट|good knight;ऑल आऊट|ऑल आउट|all out;मॉर्टिन|मोर्टिन|mortein;हिट|hit;कोलगेट|colgate;पेप्सोडेंट|पेप्सोडेन्ट|pepsodent;क्लोज अप|क्लोजअप|close up;सेन्सोडाइन|sensodyne;डाबर|dabur;डाबर रेड|dabur red;मेसवाक|meswak;बबूल|babool;विको|वीको|vicco;पतंजली|patanjali;हिमालया|himalaya;क्लिनिक प्लस|clinic plus;सनसिल्क|sunsilk;हेड अँड शोल्डर्स|हेड एंड शोल्डर्स|head and shoulders;पँटीन|पैंटीन|pantene;चिक|chik;मीरा|meera;नायल|nyle;बजाज आलमंड|बजाज बादाम|bajaj almond;नवरत्न|navratna;केओ कार्पिन|keo karpin;डाबर आमला|dabur amla;पॉन्ड्स|पॉंड्स|ponds;फेअर अँड लव्हली|ग्लो अँड लव्हली|फेयर एंड लवली|glow and lovely;बोरोप्लस|boroplus;बोरोलीन|boroline;वॅसलीन|वैसलीन|vaseline;निव्हिया|निविया|nivea;विक्स|vicks;झंडू|zandu;अमृतांजन|amrutanjan;आयोडेक्स|iodex;व्हिस्पर|विस्पर|whisper;स्टेफ्री|stayfree;पॅम्पर्स|पैम्पर्स|pampers;हगीज|huggies;जॉन्सन|जॉनसन|johnson;जिलेट|gillette;सेव्हन ओ क्लॉक|7 o clock;एवरेडी|एव्हरेडी|eveready;निप्पो|nippo;होम लाइट्स|homelites;शिप|ship;सायकल अगरबत्ती|सायकल|cycle;मंगलदीप|mangaldeep;हरि दर्शन|hari darshan;झेड ब्लॅक|z black;केलॉग्स|kelloggs;चोकोज|chocos;सफोला ओट्स|saffola oats;क्वेकर|quaker;नूट्रेला|न्युट्रेला|nutrela;फॉर्च्यून सोया|fortune soya;गोवर्धन घी|govardhan ghee;नंदिनी|nandini;पतंजली घी|patanjali ghee;ड्रीम क्रीम|dream cream;टायगर क्रीम|tiger cream;हॅप्पी हॅप्पी|happy happy;ट्रीट|treat;कॉफी बाईट|coffee bite;लॅक्टो किंग|lacto king;डेअरी मिल्क सिल्क|dairy milk silk'.split(';').map(x=>x.split('|'));
 // बाज़ार के असली किराना brands — Gemini ने नाम थोड़ा अलग सुना/लिखा हो ("इकलेस", "एक लेयर्स") तो सबसे पास वाला असली brand
 const MB_IDX=(()=>{ const out=[]; MARKET_BRANDS.forEach(v=>{ const canon=v[0]; v.forEach(n=>{ const k=phoKey(n).replace(/ /g,''); if(k) out.push({k,canon,n}); }); }); return out; })();
 function brandSuggest(name){
@@ -1777,24 +1779,82 @@ function trLocal(w){
   }
   return out;
 }
+// v2.5.5: English में बाज़ार का brand (Vicco, Dettol, Colgate…) या आम English शब्द (powder, oil…) → सही देवनागरी नाम सबसे पहले।
+// पहले टाइप वाले सुझाव MARKET_BRANDS देखते ही नहीं थे (वह सिर्फ बोलकर ✔ list में था), इसलिए "Vicco" पर विको कभी नहीं आता था।
+const TR_EN_WORDS='powder:पावडर|पाउडर;oil:ऑइल|ऑयल;paste:पेस्ट;toothpaste:टूथपेस्ट;cream:क्रीम;shampoo:शॅम्पू|शैम्पू;soap:सोप;biscuit:बिस्किट;biscuits:बिस्किट्स;chocolate:चॉकलेट;chocolates:चॉकलेट्स;packet:पॅकेट|पैकेट;pack:पॅक|पैक;bottle:बॉटल|बोतल;box:बॉक्स;liquid:लिक्विड;gel:जेल;bar:बार;spray:स्प्रे;lotion:लोशन;juice:ज्यूस|जूस;sauce:सॉस;jam:जॅम|जैम;cake:केक;noodles:नूडल्स;chips:चिप्स;wafers:वेफर्स;coffee:कॉफी;detergent:डिटर्जंट|डिटर्जेंट;drink:ड्रिंक;cold:कोल्ड;small:स्मॉल;big:बिग;family:फॅमिली|फैमिली;jumbo:जंबो;mini:मिनी;refill:रिफिल;pouch:पाउच;plus:प्लस;super:सुपर;special:स्पेशल;premium:प्रीमियम;original:ओरिजिनल;classic:क्लासिक;lemon:लेमन;mango:मँगो|मैंगो;orange:ऑरेंज;rose:रोझ|रोज़;neem:नीम;herbal:हर्बल;active:ॲक्टिव्ह|एक्टिव;power:पॉवर|पावर;matic:मॅटिक|मैटिक;wash:वॉश;dish:डिश;hand:हँड|हैंड;face:फेस;body:बॉडी;hair:हेअर|हेयर;baby:बेबी;kids:किड्स';
+const TR_BR=(()=>{
+  const m=new Map(), keyIdx=new Map();
+  const pk=x=>phoKey(x).replace(/ /g,'');
+  const close=(en,dv)=>{ const a=pk(en), b=pk(dv); if(!a||!b) return false; return 1-lev(a,b)/Math.max(a.length,b.length)>=.5; };
+  const add=(en,forms,brand)=>{ en=en.toLowerCase(); if(en.length<2||TR_KEEP.test(en)) return;
+    const cur=m.get(en)||{list:[],brand:false};
+    forms.forEach(f=>{ if(f&&!cur.list.includes(f)) cur.list.push(f); }); cur.brand=cur.brand||brand;
+    if(cur.list.length) m.set(en,cur); };
+  const one=[], multi=[];
+  MARKET_BRANDS.forEach(v=>{ const dv=v.filter(x=>!/[A-Za-z0-9]/.test(x));
+    v.filter(x=>/^[A-Za-z]+( [A-Za-z]+)*$/.test(x)).forEach(en=>{ const ew=en.toLowerCase().split(' ');
+      const same=dv.filter(d=>d.split(/\s+/).length===ew.length); if(!same.length) return;
+      (ew.length===1?one:multi).push([ew,same]); }); });
+  // 1) एक शब्द वाले brand (vicco → विको, वीको)
+  one.forEach(([ew,same])=>{ const f=same.filter(d=>close(ew[0],d)); if(f.length) add(ew[0],f.slice(0,2),true); });
+  // 2) आम English शब्द
+  TR_EN_WORDS.split(';').forEach(x=>{ const [en,f]=x.split(':'); add(en,f.split('|'),false); });
+  // 3) दो-तीन शब्द वाले brand का हर शब्द (surf excel → सर्फ एक्सेल); आवाज़ मिलती हो तभी (salt ≠ नमक)
+  multi.forEach(([ew,same])=>ew.forEach((w,i)=>{ if(m.has(w)) return; const f=same.map(d=>d.split(/\s+/)[i]).filter(d=>close(w,d)); if(f.length) add(w,f.slice(0,2),true); }));
+  m.forEach((v,en)=>{ const k=pk(en); if(k.length>=3&&!keyIdx.has(k)) keyIdx.set(k,en); });
+  return {m,keyIdx,pk};
+})();
+// टाइप किए English शब्द का brand/आम-शब्द रूप: हूबहू, या वही आवाज़ (Vico = Vicco, Detol = Dettol)
+function trBrand(w){
+  const k=String(w||'').toLowerCase(); if(!/^[a-z]+$/.test(k)||TR_KEEP.test(k)) return [];
+  let e=TR_BR.m.get(k);
+  if(!e&&k.length>=4){ const en=TR_BR.keyIdx.get(TR_BR.pk(k)); if(en&&en[0]===k[0]) e=TR_BR.m.get(en); }
+  return e?e.list.slice(0,2):[];
+}
+// English शब्द का आख़िरी स्वर और देवनागरी सुझाव का आख़िरी स्वर मिलें (Vicco → …को, …का नहीं)
+const TR_DV_END={'ा':'a','आ':'a','ो':'o','ॉ':'o','ओ':'o','ऑ':'o','ौ':'o','औ':'o','ि':'i','ी':'i','इ':'i','ई':'i','ु':'u','ू':'u','उ':'u','ऊ':'u','े':'e','ै':'e','ए':'e','ऐ':'e','ॅ':'e'};
+const TR_END_OK={o:['o'],a:['a','C'],i:['i'],u:['u'],e:['e','i','C'],ai:['e','i']};
+function trEndCls(w){
+  const m=String(w).toLowerCase().match(/[aeiouy]+$/); if(!m) return '';
+  const v=m[0];
+  if(v==='o') return 'o';
+  if(v==='a'||v==='aa') return 'a';
+  if(/^(i|ii|ee|y|ey|ie)$/.test(v)) return 'i';
+  if(/^(u|uu|oo)$/.test(v)) return 'u';
+  if(v==='e') return 'e';
+  if(/^(ai|ei|ay)$/.test(v)) return 'ai';
+  return '';
+}
+function trEndOk(w,dv){
+  const c=trEndCls(w); if(!c) return true;
+  const t=String(dv||'').replace(/[ंँः्\s]+$/,''); if(!t) return true;
+  const d=TR_DV_END[t[t.length-1]]||'C';
+  return TR_END_OK[c].includes(d);
+}
+// सुझावों का क्रम: brand → Google (स्वर मिलता) → अपना नियम (हमेशा दिखे) → बाकी Google
+function trRank(w,g,loc){
+  const br=trBrand(w), good=[], bad=[];
+  (g||[]).forEach(x=>{ if(x) (trEndOk(w,x)?good:bad).push(x); });
+  return [...new Set([...br,...good.slice(0,3),loc,...good.slice(3),...bad])].filter(Boolean).slice(0,6);
+}
 const trCache={};
 let trNet=true;
 async function trFetch(w){
   const k=w.toLowerCase();
   if(trCache[k]) return trCache[k];
   const loc=trLocal(w);
-  if(!trNet||!navigator.onLine) return [loc];
+  if(!trNet||!navigator.onLine) return trRank(w,[],loc);
   try{
     const ctl=new AbortController(); const t=setTimeout(()=>ctl.abort(),2500);
     const r=await fetch('https://inputtools.google.com/request?text='+encodeURIComponent(k)+'&itc=mr-t-i0-und&num=5&cp=0&cs=1&ie=utf-8&oe=utf-8',{signal:ctl.signal});
     clearTimeout(t);
     const j=await r.json();
     const list=(j&&j[0]==='SUCCESS'&&j[1]&&j[1][0]&&j[1][0][1])||[];
-    const all=[...new Set([...list,loc])].slice(0,5);
+    const all=trRank(w,list,loc);
     trCache[k]=all; return all;
-  }catch(e){ trNet=false; setTimeout(()=>trNet=true,60000); return [loc]; }
+  }catch(e){ trNet=false; setTimeout(()=>trNet=true,60000); return trRank(w,[],loc); }
 }
-function trBest(w){ const k=w.toLowerCase(); return (trCache[k]&&trCache[k][0])||trLocal(w); }
+function trBest(w){ const k=w.toLowerCase(); return (trCache[k]&&trCache[k][0])||trBrand(w)[0]||trLocal(w); }
 function trWords(s,keep){ return String(s).replace(/[A-Za-z]+/g,m=>(keep&&keep.has(m.toLowerCase()))?m:trBest(m)); }
 async function trText(s){ const ws=String(s).match(/[A-Za-z]+/g)||[]; await Promise.all(ws.filter(w=>!TR_KEEP.test(w)).map(trFetch)); return trWords(s); }
 function trOn(){ return S.trOn!==false; }
@@ -2814,7 +2874,7 @@ function afterCardEdit(p){
   setTimeout(()=>{ const sp=$('splash'); sp.classList.add('hide'); setTimeout(()=>sp.remove(),600); },900);
 })();
 if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
-window.__VR={cleanName,brandSuggest,promptFor,SHOP_ED,shopFirstRun,shopNameModal,shopGemModal,SHOP_NAME,makeSinglePoster,Missed,missedModal,showRates,posterModal,makePoster,posterText,Backup,showRateAlert,rateChanges,setSpeakHook:f=>{window.__speakHook=f},VX,vxSentences,gemListen,runAI,DB,handleSpeech,handleAI,renderAll,Sync,resolveProduct,scoreModel,parseJsonLoose,openConfirm};
+window.__VR={cleanName,brandSuggest,trRank,trFetch,trBest,trBrand,trLocal,trFinish,editModal,promptFor,SHOP_ED,shopFirstRun,shopNameModal,shopGemModal,SHOP_NAME,makeSinglePoster,Missed,missedModal,showRates,posterModal,makePoster,posterText,Backup,showRateAlert,rateChanges,setSpeakHook:f=>{window.__speakHook=f},VX,vxSentences,gemListen,runAI,DB,handleSpeech,handleAI,renderAll,Sync,resolveProduct,scoreModel,parseJsonLoose,openConfirm};
 })(); }
 </script>
 </body>
